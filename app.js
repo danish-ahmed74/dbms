@@ -959,10 +959,10 @@ function setupForms() {
   const resetBtn = document.getElementById('btn-reset-database');
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
-      if (confirm('Reset RedPulse database to initial synopsis seed values? All custom entries will be restored to defaults.')) {
+      if (confirm('Reset RedPulse database to initial default seed values? All custom entries will be restored to defaults.')) {
         store.resetState();
         refreshAllViews();
-        showToast('Database reset to synopsis defaults.', 'info');
+        showToast('Database reset to defaults.', 'info');
       }
     });
   }

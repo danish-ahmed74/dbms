@@ -90,11 +90,6 @@
               <i class="fa-solid fa-sliders me-1"></i> Admin Console
             </a>
           </li>
-          <li class="nav-item">
-            <a class="nav-link custom-nav" href="#" data-view-target="view-schema">
-              <i class="fa-solid fa-database me-1"></i> Synopsis & ER
-            </a>
-          </li>
         </ul>
       </div>
     </div>
@@ -179,7 +174,7 @@
     <!-- Core Modules Showcase -->
     <div class="container py-5">
       <div class="text-center mb-5">
-        <div class="section-badge">Synopsis Architecture</div>
+        <div class="section-badge">Core Modules</div>
         <h2 class="fw-bold">Comprehensive Blood Banking Capabilities</h2>
         <p class="text-muted">Bridging voluntary donors, hospital requests, and automated inventory sync.</p>
       </div>
@@ -218,14 +213,14 @@
         <div class="col-md-4">
           <div class="card card-custom h-100 p-4">
             <div class="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3" style="width: 54px; height: 54px; font-size: 1.5rem;">
-              <i class="fa-solid fa-layer-group"></i>
+              <i class="fa-solid fa-cubes-stacked"></i>
             </div>
-            <h5 class="fw-bold">Relational Schema & MySQL</h5>
+            <h5 class="fw-bold">Real-Time Blood Inventory</h5>
             <p class="text-muted small">
-              Designed around 4 core relational tables: <span class="badge bg-secondary">DONORS</span>, <span class="badge bg-secondary">BLOOD_INVENTORY</span>, <span class="badge bg-secondary">BLOOD_REQUESTS</span>, and <span class="badge bg-secondary">ADMINISTRATORS</span>.
+              Public inquiry panel displaying verified live unit counts across all 8 standard blood groups with automatic shortage alerts and compatibility checks.
             </p>
-            <a href="#" class="text-danger fw-semibold mt-auto small" data-view-target="view-schema">
-              View ER & SQL Schema &rarr;
+            <a href="#" class="text-danger fw-semibold mt-auto small" data-view-target="view-inventory">
+              View Live Inventory &rarr;
             </a>
           </div>
         </div>
@@ -687,219 +682,6 @@
   </section>
 
   <!-- ============================================================ -->
-  <!-- VIEW 7: PROJECT SYNOPSIS, DATA DICTIONARY & ER DIAGRAM -->
-  <!-- ============================================================ -->
-  <section id="view-schema" class="view-section d-none py-5">
-    <div class="container">
-      <div class="mb-4">
-        <div class="section-badge">Academic Synopsis &amp; Architecture</div>
-        <h2 class="fw-bold mb-1">Project Synopsis &amp; Relational Schema Specification</h2>
-        <p class="text-muted">Direct mapping of the RedPulse synopsis document: Entities, Relational Tables, Data Dictionary, and Functional Dependencies.</p>
-      </div>
-
-      <!-- Synopsis Metadata Banner -->
-      <div class="card card-custom p-4 mb-4">
-        <div class="row g-3">
-          <div class="col-md-3">
-            <div class="text-muted small">Domain</div>
-            <div class="fw-bold">Database Management Systems (Relational Web App)</div>
-          </div>
-          <div class="col-md-3">
-            <div class="text-muted small">Team Name &amp; Size</div>
-            <div class="fw-bold">RedPulse (2 Members)</div>
-          </div>
-          <div class="col-md-3">
-            <div class="text-muted small">Team Member 1</div>
-            <div class="fw-bold">Atharv Malviya <span class="badge bg-secondary">0827CS241044</span></div>
-          </div>
-          <div class="col-md-3">
-            <div class="text-muted small">Team Member 2</div>
-            <div class="fw-bold">Danish Ahmed <span class="badge bg-secondary">0827CS241062</span></div>
-          </div>
-          <div class="col-12 border-top pt-2 mt-2">
-            <div class="text-muted small">Technology Stack</div>
-            <div class="d-flex flex-wrap gap-2 mt-1">
-              <span class="badge bg-danger">HTML5</span>
-              <span class="badge bg-danger">CSS3</span>
-              <span class="badge bg-danger">JavaScript</span>
-              <span class="badge bg-danger">Bootstrap 5</span>
-              <span class="badge bg-dark">Node.js (Express.js)</span>
-              <span class="badge bg-primary">MySQL (XAMPP)</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Data Dictionary Tables Grid -->
-      <div class="row g-4 mb-4">
-        <!-- DONORS Table -->
-        <div class="col-md-6">
-          <div class="card card-custom p-3 h-100">
-            <h6 class="fw-bold text-danger border-bottom pb-2">
-              <i class="fa-solid fa-table me-2"></i>Table 1: DONORS
-            </h6>
-            <div class="table-responsive">
-              <table class="table table-sm table-bordered small mb-0">
-                <thead class="table-light">
-                  <tr><th>Column</th><th>Data Type</th><th>Constraints</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td><code>donor_id</code></td><td>INT</td><td><strong>Primary Key, Auto Increment</strong></td></tr>
-                  <tr><td><code>full_name</code></td><td>VARCHAR(100)</td><td>Not Null</td></tr>
-                  <tr><td><code>blood_group</code></td><td>VARCHAR(5)</td><td>Not Null</td></tr>
-                  <tr><td><code>age</code></td><td>INT</td><td>Not Null</td></tr>
-                  <tr><td><code>gender</code></td><td>VARCHAR(10)</td><td>Not Null</td></tr>
-                  <tr><td><code>contact_no</code></td><td>VARCHAR(15)</td><td>Not Null</td></tr>
-                  <tr><td><code>city</code></td><td>VARCHAR(50)</td><td>Not Null</td></tr>
-                  <tr><td><code>last_donation_date</code></td><td>DATE</td><td>Nullable</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- BLOOD_INVENTORY Table -->
-        <div class="col-md-6">
-          <div class="card card-custom p-3 h-100">
-            <h6 class="fw-bold text-danger border-bottom pb-2">
-              <i class="fa-solid fa-table me-2"></i>Table 2: BLOOD_INVENTORY
-            </h6>
-            <div class="table-responsive">
-              <table class="table table-sm table-bordered small mb-0">
-                <thead class="table-light">
-                  <tr><th>Column</th><th>Data Type</th><th>Constraints</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td><code>inventory_id</code></td><td>INT</td><td><strong>Primary Key, Auto Increment</strong></td></tr>
-                  <tr><td><code>blood_group</code></td><td>VARCHAR(5)</td><td><strong>Unique, Not Null</strong></td></tr>
-                  <tr><td><code>available_units</code></td><td>INT</td><td>Default 0</td></tr>
-                  <tr><td><code>last_updated</code></td><td>TIMESTAMP</td><td>Default Current_Timestamp On Update</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- BLOOD_REQUESTS Table -->
-        <div class="col-md-6">
-          <div class="card card-custom p-3 h-100">
-            <h6 class="fw-bold text-danger border-bottom pb-2">
-              <i class="fa-solid fa-table me-2"></i>Table 3: BLOOD_REQUESTS
-            </h6>
-            <div class="table-responsive">
-              <table class="table table-sm table-bordered small mb-0">
-                <thead class="table-light">
-                  <tr><th>Column</th><th>Data Type</th><th>Constraints</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td><code>request_id</code></td><td>INT</td><td><strong>Primary Key, Auto Increment</strong></td></tr>
-                  <tr><td><code>patient_name</code></td><td>VARCHAR(100)</td><td>Not Null</td></tr>
-                  <tr><td><code>blood_group_needed</code></td><td>VARCHAR(5)</td><td>Not Null</td></tr>
-                  <tr><td><code>units_requested</code></td><td>INT</td><td>Not Null</td></tr>
-                  <tr><td><code>hospital_name</code></td><td>VARCHAR(150)</td><td>Not Null</td></tr>
-                  <tr><td><code>contact_person</code></td><td>VARCHAR(100)</td><td>Not Null</td></tr>
-                  <tr><td><code>contact_no</code></td><td>VARCHAR(15)</td><td>Not Null</td></tr>
-                  <tr><td><code>request_date</code></td><td>DATETIME</td><td>Default Current_Timestamp</td></tr>
-                  <tr><td><code>status</code></td><td>ENUM</td><td>('Pending','Approved','Rejected','Fulfilled')</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- ADMINISTRATORS Table -->
-        <div class="col-md-6">
-          <div class="card card-custom p-3 h-100">
-            <h6 class="fw-bold text-danger border-bottom pb-2">
-              <i class="fa-solid fa-table me-2"></i>Table 4: ADMINISTRATORS
-            </h6>
-            <div class="table-responsive">
-              <table class="table table-sm table-bordered small mb-0">
-                <thead class="table-light">
-                  <tr><th>Column</th><th>Data Type</th><th>Constraints</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td><code>admin_id</code></td><td>INT</td><td><strong>Primary Key, Auto Increment</strong></td></tr>
-                  <tr><td><code>username</code></td><td>VARCHAR(50)</td><td><strong>Unique, Not Null</strong></td></tr>
-                  <tr><td><code>password_hash</code></td><td>VARCHAR(255)</td><td>Not Null</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Functional Dependencies Display -->
-      <div class="card card-custom p-4 mb-4">
-        <h5 class="fw-bold mb-3"><i class="fa-solid fa-diagram-project text-danger me-2"></i>Functional Dependencies (FD Diagram Representation)</h5>
-        <div class="bg-light p-3 rounded-3 font-monospace small">
-          <p class="mb-2"><strong>DONORS:</strong> <code>donor_id &rarr; full_name, blood_group, age, gender, contact_no, city, last_donation_date</code></p>
-          <p class="mb-2"><strong>BLOOD_INVENTORY:</strong> <code>inventory_id &rarr; blood_group, available_units, last_updated; blood_group &rarr; available_units</code></p>
-          <p class="mb-2"><strong>BLOOD_REQUESTS:</strong> <code>request_id &rarr; patient_name, blood_group_needed, units_requested, hospital_name, contact_person, contact_no, request_date, status</code></p>
-          <p class="mb-0"><strong>ADMINISTRATORS:</strong> <code>admin_id &rarr; username, password_hash</code></p>
-        </div>
-      </div>
-
-      <!-- SQL Script Viewer with Copy Button -->
-      <div class="card card-custom p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <div>
-            <h5 class="fw-bold mb-0"><i class="fa-solid fa-file-code text-danger me-2"></i>MySQL (XAMPP) Schema Script</h5>
-            <small class="text-muted">Import directly via phpMyAdmin or MySQL CLI</small>
-          </div>
-          <button class="btn btn-sm btn-outline-danger" onclick="navigator.clipboard.writeText(document.getElementById('sql-code-block').innerText); showToast('SQL copied to clipboard!', 'success');">
-            <i class="fa-solid fa-copy me-1"></i> Copy SQL Script
-          </button>
-        </div>
-
-        <pre class="code-preview" id="sql-code-block"><code>CREATE DATABASE IF NOT EXISTS redpulse_db;
-USE redpulse_db;
-
--- 1. ADMINISTRATORS
-CREATE TABLE IF NOT EXISTS ADMINISTRATORS (
-    admin_id INT PRIMARY KEY AUTO_INCREMENT,
-    username VARCHAR(50) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL
-) ENGINE=InnoDB;
-
--- 2. BLOOD_INVENTORY
-CREATE TABLE IF NOT EXISTS BLOOD_INVENTORY (
-    inventory_id INT PRIMARY KEY AUTO_INCREMENT,
-    blood_group VARCHAR(5) UNIQUE NOT NULL,
-    available_units INT DEFAULT 0,
-    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
-
--- 3. DONORS
-CREATE TABLE IF NOT EXISTS DONORS (
-    donor_id INT PRIMARY KEY AUTO_INCREMENT,
-    full_name VARCHAR(100) NOT NULL,
-    blood_group VARCHAR(5) NOT NULL,
-    age INT NOT NULL,
-    gender VARCHAR(10) NOT NULL,
-    contact_no VARCHAR(15) NOT NULL,
-    city VARCHAR(50) NOT NULL,
-    last_donation_date DATE NULL
-) ENGINE=InnoDB;
-
--- 4. BLOOD_REQUESTS
-CREATE TABLE IF NOT EXISTS BLOOD_REQUESTS (
-    request_id INT PRIMARY KEY AUTO_INCREMENT,
-    patient_name VARCHAR(100) NOT NULL,
-    blood_group_needed VARCHAR(5) NOT NULL,
-    units_requested INT NOT NULL,
-    hospital_name VARCHAR(150) NOT NULL,
-    contact_person VARCHAR(100) NOT NULL,
-    contact_no VARCHAR(15) NOT NULL,
-    request_date DATETIME DEFAULT CURRENT_TIMESTAMP,
-    status ENUM('Pending','Approved','Rejected','Fulfilled') DEFAULT 'Pending'
-) ENGINE=InnoDB;</code></pre>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ============================================================ -->
   <!-- ADMIN LOGIN MODAL -->
   <!-- ============================================================ -->
   <div class="modal fade" id="adminLoginModal" tabindex="-1">
@@ -979,7 +761,7 @@ CREATE TABLE IF NOT EXISTS BLOOD_REQUESTS (
         Relational Web Application for Real-Time Blood Inventory, Donor Registry and Emergency Request Management
       </p>
       <div class="small text-secondary">
-        Project Synopsis Implementation &bull; Team: <strong>Atharv Malviya</strong> (0827CS241044) &amp; <strong>Danish Ahmed</strong> (0827CS241062)
+        Team: <strong>Atharv Malviya</strong> (0827CS241044) &amp; <strong>Danish Ahmed</strong> (0827CS241062)
       </div>
     </div>
   </footer>
