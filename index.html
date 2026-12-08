@@ -380,8 +380,12 @@
               </div>
 
               <div class="mb-3">
-                <label class="form-label small fw-semibold">Contact Number *</label>
-                <input type="tel" id="donor_contact" class="form-control" placeholder="+91 9876543210" required>
+                <label class="form-label small fw-semibold">Contact Number (10 digits) *</label>
+                <div class="input-group">
+                  <span class="input-group-text">+91</span>
+                  <input type="tel" id="donor_contact" class="form-control" maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" placeholder="9876543210" required>
+                </div>
+                <small id="donor-phone-feedback" class="form-text text-muted">Enter a valid 10-digit mobile number.</small>
               </div>
 
               <div class="mb-3">
@@ -513,8 +517,12 @@
                 </div>
 
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold">Emergency Phone Number *</label>
-                  <input type="tel" id="req_contact_no" class="form-control" placeholder="+91 9827011223" required>
+                  <label class="form-label small fw-semibold">Emergency Phone Number (10 digits) *</label>
+                  <div class="input-group">
+                    <span class="input-group-text">+91</span>
+                    <input type="tel" id="req_contact_no" class="form-control" maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" placeholder="9827011223" required>
+                  </div>
+                  <small id="req-phone-feedback" class="form-text text-muted">Enter a valid 10-digit mobile number.</small>
                 </div>
 
                 <div class="col-12">

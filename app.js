@@ -11,6 +11,54 @@ const ADMIN_SESSION_KEY = 'REDPULSE_ADMIN_SESSION';
 const DEFAULT_ADMIN_USER = 'admin';
 const DEFAULT_ADMIN_PASS = 'admin123';
 
+function validatePhoneNumber(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  // Allow 10 digits, or 12 digits starting with 91
+  const normalized = (digits.length === 12 && digits.startsWith('91')) ? digits.slice(2) : digits;
+
+  if (!/^\d{10}$/.test(normalized)) {
+    return { valid: false, message: 'Please enter a valid 10-digit phone number.' };
+  }
+  if (/^(\d)\1{9}$/.test(normalized)) {
+    return { valid: false, message: 'Phone number cannot consist of the same repeated digit.' };
+  }
+  return { valid: true, digits: normalized, formatted: `+91 ${normalized}` };
+}
+
+function attachPhoneValidation(inputId, feedbackId) {
+  const input = document.getElementById(inputId);
+  const feedback = document.getElementById(feedbackId);
+  if (!input) return;
+
+  input.addEventListener('input', () => {
+    const cleaned = input.value.replace(/\D/g, '').slice(0, 10);
+    if (input.value !== cleaned) input.value = cleaned;
+
+    if (!feedback) return;
+    if (cleaned.length === 0) {
+      input.classList.remove('is-valid', 'is-invalid');
+      feedback.className = 'form-text text-muted';
+      feedback.textContent = 'Enter a valid 10-digit mobile number.';
+      return;
+    }
+
+    const check = validatePhoneNumber(cleaned);
+    if (check.valid) {
+      input.classList.remove('is-invalid');
+      input.classList.add('is-valid');
+      feedback.className = 'form-text text-success';
+      feedback.innerHTML = '<i class="fa-solid fa-circle-check me-1"></i> Valid 10-digit phone number.';
+    } else {
+      input.classList.remove('is-valid');
+      input.classList.add('is-invalid');
+      feedback.className = 'form-text text-danger';
+      feedback.textContent = cleaned.length < 10
+        ? `Enter 10 digits (${cleaned.length}/10 entered).`
+        : check.message;
+    }
+  });
+}
+
 async function hashAdminPassword(plainText) {
   if (window.crypto && window.crypto.subtle) {
     const encoder = new TextEncoder();
@@ -964,6 +1012,9 @@ function renderRequisitionAdjudication(statusFilter = 'ALL') {
 
 // 6. Setup Form Handlers (Registration & Emergency Request)
 function setupForms() {
+  attachPhoneValidation('donor_contact', 'donor-phone-feedback');
+  attachPhoneValidation('req_contact_no', 'req-phone-feedback');
+
   const lastDonationInput = document.getElementById('donor_last_date');
   const cooldownFeedback = document.getElementById('donor-cooldown-feedback');
 
@@ -1003,12 +1054,19 @@ function setupForms() {
         return;
       }
 
+      const phoneCheck = validatePhoneNumber(document.getElementById('donor_contact').value);
+      if (!phoneCheck.valid) {
+        showToast(phoneCheck.message, 'error');
+        document.getElementById('donor_contact').focus();
+        return;
+      }
+
       const donorObj = {
         full_name: document.getElementById('donor_name').value.trim(),
         blood_group: document.getElementById('donor_blood_group').value,
         age: age,
         gender: document.getElementById('donor_gender').value,
-        contact_no: document.getElementById('donor_contact').value.trim(),
+        contact_no: phoneCheck.formatted,
         city: document.getElementById('donor_city').value.trim(),
         last_donation_date: document.getElementById('donor_last_date').value || null
       };
@@ -1016,6 +1074,13 @@ function setupForms() {
       const newDonor = await store.addDonor(donorObj);
       showToast(`Donor ${newDonor.full_name} registered successfully!`, 'success');
       donorForm.reset();
+      const donorPhoneEl = document.getElementById('donor_contact');
+      const donorPhoneFeedbackEl = document.getElementById('donor-phone-feedback');
+      if (donorPhoneEl) donorPhoneEl.classList.remove('is-valid', 'is-invalid');
+      if (donorPhoneFeedbackEl) {
+        donorPhoneFeedbackEl.className = 'form-text text-muted';
+        donorPhoneFeedbackEl.textContent = 'Enter a valid 10-digit mobile number.';
+      }
       refreshAllViews();
 
       showReceiptModal({
@@ -1059,13 +1124,20 @@ function setupForms() {
 
     requestForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const phoneCheck = validatePhoneNumber(document.getElementById('req_contact_no').value);
+      if (!phoneCheck.valid) {
+        showToast(phoneCheck.message, 'error');
+        document.getElementById('req_contact_no').focus();
+        return;
+      }
+
       const reqObj = {
         patient_name: document.getElementById('req_patient_name').value.trim(),
         blood_group_needed: document.getElementById('req_blood_group').value,
         units_requested: document.getElementById('req_units').value,
         hospital_name: document.getElementById('req_hospital').value.trim(),
         contact_person: document.getElementById('req_contact_person').value.trim(),
-        contact_no: document.getElementById('req_contact_no').value.trim(),
+        contact_no: phoneCheck.formatted,
         priority: document.getElementById('req_priority').value,
         notes: document.getElementById('req_notes').value.trim()
       };
@@ -1073,6 +1145,13 @@ function setupForms() {
       const newReq = await store.addRequest(reqObj);
       showToast(`Emergency Requisition #${newReq.request_id} created! Logged in database.`, 'success');
       requestForm.reset();
+      const reqPhoneEl = document.getElementById('req_contact_no');
+      const reqPhoneFeedbackEl = document.getElementById('req-phone-feedback');
+      if (reqPhoneEl) reqPhoneEl.classList.remove('is-valid', 'is-invalid');
+      if (reqPhoneFeedbackEl) {
+        reqPhoneFeedbackEl.className = 'form-text text-muted';
+        reqPhoneFeedbackEl.textContent = 'Enter a valid 10-digit mobile number.';
+      }
       updateStockWarning();
       refreshAllViews();
 

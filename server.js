@@ -26,6 +26,16 @@ const pool = mysql.createPool({
   queueLimit: 0
 });
 
+// Helper: Validate & normalize 10-digit phone number
+function validatePhoneNumber(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  const normalized = (digits.length === 12 && digits.startsWith('91')) ? digits.slice(2) : digits;
+  if (!/^\d{10}$/.test(normalized) || /^(\d)\1{9}$/.test(normalized)) {
+    return { valid: false, error: 'Invalid phone number. Must be a valid 10-digit number.' };
+  }
+  return { valid: true, formatted: `+91 ${normalized}` };
+}
+
 // Helper: Calculate 90-day cooldown
 function calculateEligibility(lastDonationDate) {
   if (!lastDonationDate) {
@@ -90,10 +100,14 @@ app.post('/api/donors', async (req, res) => {
   if (!full_name || !blood_group || !age || !gender || !contact_no || !city) {
     return res.status(400).json({ success: false, error: 'Missing mandatory fields' });
   }
+  const phoneCheck = validatePhoneNumber(contact_no);
+  if (!phoneCheck.valid) {
+    return res.status(400).json({ success: false, error: phoneCheck.error });
+  }
   try {
     const [result] = await pool.query(
       'INSERT INTO DONORS (full_name, blood_group, age, gender, contact_no, city, last_donation_date) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [full_name, blood_group, age, gender, contact_no, city, last_donation_date || null]
+      [full_name, blood_group, age, gender, phoneCheck.formatted, city, last_donation_date || null]
     );
     res.status(201).json({ success: true, donor_id: result.insertId });
   } catch (error) {
@@ -117,10 +131,14 @@ app.post('/api/requests', async (req, res) => {
   if (!patient_name || !blood_group_needed || !units_requested || !hospital_name || !contact_person || !contact_no) {
     return res.status(400).json({ success: false, error: 'Missing required requisition fields' });
   }
+  const phoneCheck = validatePhoneNumber(contact_no);
+  if (!phoneCheck.valid) {
+    return res.status(400).json({ success: false, error: phoneCheck.error });
+  }
   try {
     const [result] = await pool.query(
       'INSERT INTO BLOOD_REQUESTS (patient_name, blood_group_needed, units_requested, hospital_name, contact_person, contact_no, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [patient_name, blood_group_needed, units_requested, hospital_name, contact_person, contact_no, 'Pending']
+      [patient_name, blood_group_needed, units_requested, hospital_name, contact_person, phoneCheck.formatted, 'Pending']
     );
     res.status(201).json({ success: true, request_id: result.insertId });
   } catch (error) {
