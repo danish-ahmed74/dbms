@@ -1,7 +1,6 @@
 /**
  * RedPulse: Blood Bank Management System - Backend Server
  * Technology Stack: Node.js (Express.js), MySQL (XAMPP)
- * Project Team: Atharv Malviya (0827CS241044), Danish Ahmed (0827CS241062)
  */
 
 const express = require('express');
@@ -185,6 +184,5 @@ app.listen(PORT, () => {
   console.log(`====================================================`);
   console.log(`RedPulse Blood Bank Management System Server`);
   console.log(`Running on: http://localhost:${PORT}`);
-  console.log(`Team: Atharv Malviya & Danish Ahmed`);
   console.log(`====================================================`);
 });

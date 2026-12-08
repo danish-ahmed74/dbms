@@ -1,12 +1,33 @@
 // ============================================================
 // RedPulse - Blood Bank Management System
 // Client-Side Core Engine with Supabase (PostgreSQL) Live Sync
-// Team: Atharv Malviya (0827CS241044), Danish Ahmed (0827CS241062)
 // ============================================================
 
 const STORAGE_KEY = 'REDPULSE_DATABASE_V1';
 const SUPABASE_STORAGE_URL_KEY = 'REDPULSE_SUPABASE_URL';
 const SUPABASE_STORAGE_ANON_KEY = 'REDPULSE_SUPABASE_KEY';
+const ADMIN_PASS_HASH_KEY = 'REDPULSE_ADMIN_PASS_HASH';
+const ADMIN_SESSION_KEY = 'REDPULSE_ADMIN_SESSION';
+const DEFAULT_ADMIN_USER = 'admin';
+const DEFAULT_ADMIN_PASS = 'admin123';
+
+async function hashAdminPassword(plainText) {
+  if (window.crypto && window.crypto.subtle) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(plainText);
+    const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const hex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    return `sha256:${hex}`;
+  }
+  // Fallback for non-secure contexts
+  let hash = 0;
+  for (let i = 0; i < plainText.length; i++) {
+    hash = ((hash << 5) - hash) + plainText.charCodeAt(i);
+    hash |= 0;
+  }
+  return `fallback:${hash}`;
+}
 
 // Default Seed Data (used as fallback or initial load)
 const DEFAULT_DATA = {
@@ -428,6 +449,121 @@ class RedPulseStore {
     return { success: true, request: req, remainingUnits: inv.available_units };
   }
 
+  // --- Admin Authentication & Password Management ---
+  isAdminAuthenticated() {
+    return sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+  }
+
+  setAdminSession(active) {
+    if (active) {
+      sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+    } else {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    }
+  }
+
+  isUsingDefaultPassword() {
+    return !localStorage.getItem(ADMIN_PASS_HASH_KEY);
+  }
+
+  async verifyAdminLogin(username, password) {
+    const cleanUser = (username || '').trim();
+    const cleanPass = password || '';
+    if (!cleanUser || !cleanPass) return false;
+
+    const inputHash = await hashAdminPassword(cleanPass);
+
+    // Check Supabase administrators table first if connected
+    if (this.supabase && this.isSupabaseConnected) {
+      try {
+        const { data, error } = await this.supabase
+          .from('administrators')
+          .select('username, password_hash')
+          .eq('username', cleanUser)
+          .limit(1);
+
+        if (!error && data && data.length > 0) {
+          const storedHash = data[0].password_hash || '';
+          if (storedHash.startsWith('sha256:') || storedHash.startsWith('fallback:')) {
+            return storedHash === inputHash;
+          }
+          // Initial seeded bcrypt hash fallback: check local custom hash or default password
+          if (cleanUser === DEFAULT_ADMIN_USER) {
+            const localHash = localStorage.getItem(ADMIN_PASS_HASH_KEY);
+            if (localHash) return localHash === inputHash;
+            return cleanPass === DEFAULT_ADMIN_PASS;
+          }
+        }
+      } catch (err) {
+        console.warn('Supabase admin auth check fallback to local:', err);
+      }
+    }
+
+    if (cleanUser !== DEFAULT_ADMIN_USER) return false;
+    const localHash = localStorage.getItem(ADMIN_PASS_HASH_KEY);
+    if (localHash) {
+      return localHash === inputHash;
+    }
+    return cleanPass === DEFAULT_ADMIN_PASS;
+  }
+
+  async setAdminPassword(currentPassword, newPassword) {
+    if (!newPassword || newPassword.length < 4) {
+      return { success: false, message: 'New password must be at least 4 characters long.' };
+    }
+
+    const isCurrentValid = await this.verifyAdminLogin(DEFAULT_ADMIN_USER, currentPassword);
+    if (!isCurrentValid) {
+      return { success: false, message: 'Current password is incorrect.' };
+    }
+
+    const newHash = await hashAdminPassword(newPassword);
+    localStorage.setItem(ADMIN_PASS_HASH_KEY, newHash);
+
+    if (this.supabase && this.isSupabaseConnected) {
+      try {
+        const { data: existing } = await this.supabase
+          .from('administrators')
+          .select('admin_id')
+          .eq('username', DEFAULT_ADMIN_USER)
+          .limit(1);
+
+        if (existing && existing.length > 0) {
+          await this.supabase
+            .from('administrators')
+            .update({ password_hash: newHash })
+            .eq('username', DEFAULT_ADMIN_USER);
+        } else {
+          await this.supabase
+            .from('administrators')
+            .insert([{ username: DEFAULT_ADMIN_USER, password_hash: newHash }]);
+        }
+      } catch (err) {
+        console.warn('Could not sync admin password to Supabase:', err);
+      }
+    }
+
+    return { success: true, message: 'Admin password updated successfully!' };
+  }
+
+  async resetAdminPassword() {
+    const defaultHash = await hashAdminPassword(DEFAULT_ADMIN_PASS);
+    localStorage.removeItem(ADMIN_PASS_HASH_KEY);
+
+    if (this.supabase && this.isSupabaseConnected) {
+      try {
+        await this.supabase
+          .from('administrators')
+          .update({ password_hash: defaultHash })
+          .eq('username', DEFAULT_ADMIN_USER);
+      } catch (err) {
+        console.warn('Could not reset admin password in Supabase:', err);
+      }
+    }
+
+    return { success: true, message: `Admin password reset to default (${DEFAULT_ADMIN_PASS}).` };
+  }
+
   // --- 90-Day Cooldown Interval Verification ---
   checkDonorEligibility(lastDonationDateStr) {
     if (!lastDonationDateStr) {
@@ -508,6 +644,16 @@ function initNavigation() {
 }
 
 function switchView(viewId) {
+  if (viewId === 'view-admin' && !store.isAdminAuthenticated()) {
+    const loginModalEl = document.getElementById('adminLoginModal');
+    if (loginModalEl) {
+      updateAdminDefaultHint();
+      const modal = bootstrap.Modal.getOrCreateInstance(loginModalEl);
+      modal.show();
+    }
+    return;
+  }
+
   document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('d-none'));
   const target = document.getElementById(viewId);
   if (target) {
@@ -529,6 +675,17 @@ function switchView(viewId) {
     renderRequisitionAdjudication();
   }
   if (viewId === 'view-home') renderHeroStats();
+}
+
+function updateAdminDefaultHint() {
+  const hintEl = document.getElementById('admin-default-hint');
+  if (hintEl) {
+    if (store.isUsingDefaultPassword()) {
+      hintEl.classList.remove('d-none');
+    } else {
+      hintEl.classList.add('d-none');
+    }
+  }
 }
 
 // 1. Hero Stats
@@ -968,19 +1125,126 @@ function setupForms() {
   }
 
   const adminLoginBtn = document.getElementById('btn-admin-login-submit');
+  const adminPassInput = document.getElementById('admin_pass');
+  const adminLoginFeedback = document.getElementById('admin-login-feedback');
+  const toggleAdminPassBtn = document.getElementById('btn-toggle-admin-pass');
+  const openPassFromLoginBtn = document.getElementById('btn-open-pass-modal-from-login');
+  const changePassForm = document.getElementById('admin-change-password-form');
+  const resetAdminPassBtn = document.getElementById('btn-reset-admin-password');
+  const adminLogoutBtn = document.getElementById('btn-admin-logout');
+
+  updateAdminDefaultHint();
+
+  if (toggleAdminPassBtn && adminPassInput) {
+    toggleAdminPassBtn.addEventListener('click', () => {
+      const isPassword = adminPassInput.type === 'password';
+      adminPassInput.type = isPassword ? 'text' : 'password';
+      toggleAdminPassBtn.innerHTML = isPassword
+        ? '<i class="fa-solid fa-eye-slash"></i>'
+        : '<i class="fa-solid fa-eye"></i>';
+    });
+  }
+
+  const handleAdminLogin = async () => {
+    const u = document.getElementById('admin_user').value.trim();
+    const p = adminPassInput ? adminPassInput.value : '';
+
+    if (adminLoginFeedback) adminLoginFeedback.classList.add('d-none');
+
+    const isValid = await store.verifyAdminLogin(u, p);
+    if (isValid) {
+      store.setAdminSession(true);
+      if (adminPassInput) adminPassInput.value = '';
+      const modalEl = document.getElementById('adminLoginModal');
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      if (modal) modal.hide();
+      showToast(`Authenticated as Administrator (${u}). Access unlocked.`, 'success');
+      switchView('view-admin');
+    } else if (adminLoginFeedback) {
+      adminLoginFeedback.className = 'alert alert-danger py-2 small mb-3';
+      adminLoginFeedback.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> Invalid username or password.';
+      adminLoginFeedback.classList.remove('d-none');
+    }
+  };
+
   if (adminLoginBtn) {
-    adminLoginBtn.addEventListener('click', () => {
-      const u = document.getElementById('admin_user').value.trim();
-      const p = document.getElementById('admin_pass').value.trim();
-      if ((u === 'admin' || u === 'danish' || u === 'atharv') && (p === 'admin123' || p === 'admin')) {
-        const modalEl = document.getElementById('adminLoginModal');
-        const modal = bootstrap.Modal.getInstance(modalEl);
-        if (modal) modal.hide();
-        showToast(`Authenticated as Administrator (${u}). Access unlocked.`, 'success');
-        switchView('view-admin');
-      } else {
-        alert('Invalid administrator credentials! For demo: username "admin", password "admin123"');
+    adminLoginBtn.addEventListener('click', handleAdminLogin);
+  }
+  if (adminPassInput) {
+    adminPassInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleAdminLogin();
       }
+    });
+  }
+
+  if (openPassFromLoginBtn) {
+    openPassFromLoginBtn.addEventListener('click', () => {
+      const loginModalEl = document.getElementById('adminLoginModal');
+      const passModalEl = document.getElementById('adminPasswordModal');
+      const loginModal = bootstrap.Modal.getInstance(loginModalEl);
+      if (loginModal) loginModal.hide();
+      const passFeedback = document.getElementById('admin-pass-feedback');
+      if (passFeedback) passFeedback.classList.add('d-none');
+      if (passModalEl) {
+        bootstrap.Modal.getOrCreateInstance(passModalEl).show();
+      }
+    });
+  }
+
+  if (changePassForm) {
+    changePassForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPass = document.getElementById('admin_current_pass').value;
+      const newPass = document.getElementById('admin_new_pass').value;
+      const confirmPass = document.getElementById('admin_confirm_pass').value;
+      const feedbackEl = document.getElementById('admin-pass-feedback');
+
+      if (newPass !== confirmPass) {
+        feedbackEl.className = 'alert alert-danger py-2 small mb-3';
+        feedbackEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> New password and confirm password do not match.';
+        feedbackEl.classList.remove('d-none');
+        return;
+      }
+
+      const res = await store.setAdminPassword(currentPass, newPass);
+      if (res.success) {
+        feedbackEl.className = 'alert alert-success py-2 small mb-3';
+        feedbackEl.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i> ${res.message}`;
+        feedbackEl.classList.remove('d-none');
+        changePassForm.reset();
+        updateAdminDefaultHint();
+        showToast(res.message, 'success');
+      } else {
+        feedbackEl.className = 'alert alert-danger py-2 small mb-3';
+        feedbackEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1"></i> ${res.message}`;
+        feedbackEl.classList.remove('d-none');
+      }
+    });
+  }
+
+  if (resetAdminPassBtn) {
+    resetAdminPassBtn.addEventListener('click', async () => {
+      if (!confirm('Reset the admin login password back to default (admin123)?')) return;
+      const res = await store.resetAdminPassword();
+      const feedbackEl = document.getElementById('admin-pass-feedback');
+      if (feedbackEl) {
+        feedbackEl.className = 'alert alert-success py-2 small mb-3';
+        feedbackEl.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i> ${res.message}`;
+        feedbackEl.classList.remove('d-none');
+      }
+      if (changePassForm) changePassForm.reset();
+      updateAdminDefaultHint();
+      showToast(res.message, 'info');
+    });
+  }
+
+  if (adminLogoutBtn) {
+    adminLogoutBtn.addEventListener('click', () => {
+      store.setAdminSession(false);
+      showToast('Logged out of Admin Console.', 'info');
+      switchView('view-home');
     });
   }
 }

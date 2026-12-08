@@ -122,16 +122,6 @@
                 <i class="fa-solid fa-binoculars me-2"></i> Lookup Stock
               </button>
             </div>
-            
-            <!-- Team Attribution Badge -->
-            <div class="mt-4 pt-3 border-top d-flex align-items-center gap-2">
-              <span class="badge bg-dark-subtle text-dark border px-2 py-1">
-                <i class="fa-solid fa-users-gear me-1"></i> Project Team:
-              </span>
-              <span class="text-secondary small fw-medium">
-                <strong>Atharv Malviya</strong> (0827CS241044) &bull; <strong>Danish Ahmed</strong> (0827CS241062)
-              </span>
-            </div>
           </div>
           
           <!-- Key Metrics Column -->
@@ -351,7 +341,7 @@
             <form id="donor-registration-form">
               <div class="mb-3">
                 <label class="form-label small fw-semibold">Full Legal Name *</label>
-                <input type="text" id="donor_name" class="form-control" placeholder="e.g. Atharv Malviya" required>
+                <input type="text" id="donor_name" class="form-control" placeholder="e.g. Rahul Sharma" required>
               </div>
 
               <div class="row g-2 mb-3">
@@ -587,9 +577,15 @@
           <h2 class="fw-bold mb-1">Administrative & Stock Management Console</h2>
           <p class="text-muted mb-0">Adjudicate inbound requisitions, adjust unit reserves, and monitor synchronized inventory transactions.</p>
         </div>
-        <div class="mt-3 mt-md-0 d-flex gap-2">
+        <div class="mt-3 mt-md-0 d-flex flex-wrap gap-2">
+          <button class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#adminPasswordModal">
+            <i class="fa-solid fa-key me-1"></i> Set / Reset Password
+          </button>
           <button class="btn btn-sm btn-outline-danger" id="btn-reset-database">
             <i class="fa-solid fa-rotate-left me-1"></i> Reset Demo Database
+          </button>
+          <button class="btn btn-sm btn-secondary" id="btn-admin-logout">
+            <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
           </button>
         </div>
       </div>
@@ -701,14 +697,76 @@
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold">Password</label>
-            <input type="password" id="admin_pass" class="form-control" value="admin123" placeholder="••••••••">
+            <div class="input-group">
+              <input type="password" id="admin_pass" class="form-control" placeholder="Enter administrator password">
+              <button class="btn btn-outline-secondary" type="button" id="btn-toggle-admin-pass" title="Show/Hide Password">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
           </div>
-          <div class="alert alert-light border small text-muted">
-            <i class="fa-solid fa-circle-info text-primary me-1"></i> Preloaded demo credentials: <code>admin</code> / <code>admin123</code>
+          <div id="admin-login-feedback" class="d-none alert py-2 small mb-3"></div>
+          <div id="admin-default-hint" class="alert alert-light border small text-muted mb-3">
+            <i class="fa-solid fa-circle-info text-primary me-1"></i> Default credentials: <code>admin</code> / <code>admin123</code>
           </div>
-          <button type="button" class="btn btn-crimson w-100 py-2 mt-2" id="btn-admin-login-submit">
+          <button type="button" class="btn btn-crimson w-100 py-2" id="btn-admin-login-submit">
             <i class="fa-solid fa-right-to-bracket me-1"></i> Authenticate &amp; Open Portal
           </button>
+          <div class="text-center mt-3">
+            <button type="button" class="btn btn-link btn-sm text-danger text-decoration-none" id="btn-open-pass-modal-from-login">
+              <i class="fa-solid fa-key me-1"></i> Set or Reset Admin Password
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- SET / RESET ADMIN PASSWORD MODAL -->
+  <!-- ============================================================ -->
+  <div class="modal fade" id="adminPasswordModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content card-custom">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold text-danger">
+            <i class="fa-solid fa-key me-2"></i>Admin Password Management
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <h6 class="fw-bold mb-2">Set New Admin Password</h6>
+          <p class="text-muted small mb-3">Update the administrator password for user <code>admin</code>.</p>
+
+          <form id="admin-change-password-form">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Current Password *</label>
+              <input type="password" id="admin_current_pass" class="form-control" placeholder="Enter current password" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">New Password (min 4 characters) *</label>
+              <input type="password" id="admin_new_pass" class="form-control" minlength="4" placeholder="Enter new password" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Confirm New Password *</label>
+              <input type="password" id="admin_confirm_pass" class="form-control" minlength="4" placeholder="Re-enter new password" required>
+            </div>
+            <div id="admin-pass-feedback" class="d-none alert py-2 small mb-3"></div>
+            <button type="submit" class="btn btn-crimson w-100 py-2" id="btn-save-admin-password">
+              <i class="fa-solid fa-floppy-disk me-1"></i> Set New Password
+            </button>
+          </form>
+
+          <hr class="my-4">
+
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="fw-bold mb-0 text-dark">Reset to Default Password</h6>
+              <small class="text-muted">Forgot your custom password? Restore default (<code>admin123</code>).</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0 ms-2" id="btn-reset-admin-password">
+              <i class="fa-solid fa-rotate-left me-1"></i> Reset Password
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -757,12 +815,9 @@
         <span class="pulse-anim text-danger fs-5"><i class="fa-solid fa-droplet"></i></span>
         <strong class="text-white fs-5">RedPulse Blood Bank Management System</strong>
       </div>
-      <p class="small text-secondary mb-2">
+      <p class="small text-secondary mb-0">
         Relational Web Application for Real-Time Blood Inventory, Donor Registry and Emergency Request Management
       </p>
-      <div class="small text-secondary">
-        Team: <strong>Atharv Malviya</strong> (0827CS241044) &amp; <strong>Danish Ahmed</strong> (0827CS241062)
-      </div>
     </div>
   </footer>
 

@@ -14,7 +14,7 @@
     "express",
     "relational-database"
   ],
-  "author": "Atharv Malviya (0827CS241044), Danish Ahmed (0827CS241062)",
+  "author": "RedPulse",
   "license": "ISC",
   "dependencies": {
     "bcrypt": "^5.1.1",

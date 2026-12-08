@@ -3,11 +3,8 @@
 **A Relational Web Application for Real-Time Blood Inventory, Donor Registry and Emergency Request Management**
 
 - **Domain:** Database Management Systems (Relational Web Application)
-- **Team Name:** RedPulse
-- **Team Members:**
-  - **Atharv Malviya** (Roll No. `0827CS241044`)
-  - **Danish Ahmed** (Roll No. `0827CS241062`)
-- **Technology Stack:** HTML5, CSS3, JavaScript, Bootstrap 5, Node.js (Express.js), MySQL (XAMPP)
+- **Project:** RedPulse
+- **Technology Stack:** HTML5, CSS3, JavaScript, Bootstrap 5, Node.js (Express.js), Supabase (PostgreSQL) / MySQL (XAMPP)
 
 ---
 
@@ -73,10 +70,3 @@ If you wish to run the project using the Express.js backend and MySQL database:
 | `BLOOD_INVENTORY` | `inventory_id` (PK) | `blood_group` (Unique), `available_units`, `last_updated` | Ledger tracking available units for the 8 standard blood groups |
 | `BLOOD_REQUESTS` | `request_id` (PK) | `patient_name`, `blood_group_needed`, `units_requested`, `hospital_name`, `contact_person`, `contact_no`, `status` | Inbound clinical blood requests from hospitals |
 | `ADMINISTRATORS` | `admin_id` (PK) | `username` (Unique), `password_hash` | Admin authentication credentials |
-
----
-
-## 👥 Project Team
-- **Atharv Malviya** (Roll No. `0827CS241044`)
-- **Danish Ahmed** (Roll No. `0827CS241062`)
-- **Institution:** Computer Science & Engineering Department
