@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS BLOOD_REQUESTS (
 ) ENGINE=InnoDB;
 
 INSERT INTO ADMINISTRATORS (username, password_hash) VALUES 
-('admin', '$2b$10$wT8m9V4r2GqPqfO.u1i4yeYnCsmv4jP6XF4rA6CgE6.1w6K8fO8eG')
+('admin', '$2b$10$wT8m9V4r2GqPqfO.u1i4yeYnCsmv4jP6XF4rA6CgE6.1w6K8fO8eG'),
+('danish', '$2b$10$wT8m9V4r2GqPqfO.u1i4yeYnCsmv4jP6XF4rA6CgE6.1w6K8fO8eG')
 ON DUPLICATE KEY UPDATE username=username;
 
 INSERT INTO BLOOD_INVENTORY (blood_group, available_units) VALUES

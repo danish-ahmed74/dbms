@@ -9,6 +9,7 @@ const SUPABASE_STORAGE_ANON_KEY = 'REDPULSE_SUPABASE_KEY';
 const ADMIN_PASS_HASH_KEY = 'REDPULSE_ADMIN_PASS_HASH';
 const ADMIN_SESSION_KEY = 'REDPULSE_ADMIN_SESSION';
 const DEFAULT_ADMIN_USER = 'admin';
+const DEFAULT_ADMIN_USERS = ['admin', 'danish'];
 const DEFAULT_ADMIN_PASS = 'admin123';
 
 function validatePhoneNumber(rawPhone) {
@@ -515,7 +516,7 @@ class RedPulseStore {
   }
 
   async verifyAdminLogin(username, password) {
-    const cleanUser = (username || '').trim();
+    const cleanUser = (username || '').trim().toLowerCase();
     const cleanPass = password || '';
     if (!cleanUser || !cleanPass) return false;
 
@@ -536,7 +537,7 @@ class RedPulseStore {
             return storedHash === inputHash;
           }
           // Initial seeded bcrypt hash fallback: check local custom hash or default password
-          if (cleanUser === DEFAULT_ADMIN_USER) {
+          if (DEFAULT_ADMIN_USERS.includes(cleanUser)) {
             const localHash = localStorage.getItem(ADMIN_PASS_HASH_KEY);
             if (localHash) return localHash === inputHash;
             return cleanPass === DEFAULT_ADMIN_PASS;
@@ -547,7 +548,7 @@ class RedPulseStore {
       }
     }
 
-    if (cleanUser !== DEFAULT_ADMIN_USER) return false;
+    if (!DEFAULT_ADMIN_USERS.includes(cleanUser)) return false;
     const localHash = localStorage.getItem(ADMIN_PASS_HASH_KEY);
     if (localHash) {
       return localHash === inputHash;
@@ -570,21 +571,23 @@ class RedPulseStore {
 
     if (this.supabase && this.isSupabaseConnected) {
       try {
-        const { data: existing } = await this.supabase
-          .from('administrators')
-          .select('admin_id')
-          .eq('username', DEFAULT_ADMIN_USER)
-          .limit(1);
+        for (const adminUser of DEFAULT_ADMIN_USERS) {
+          const { data: existing } = await this.supabase
+            .from('administrators')
+            .select('admin_id')
+            .eq('username', adminUser)
+            .limit(1);
 
-        if (existing && existing.length > 0) {
-          await this.supabase
-            .from('administrators')
-            .update({ password_hash: newHash })
-            .eq('username', DEFAULT_ADMIN_USER);
-        } else {
-          await this.supabase
-            .from('administrators')
-            .insert([{ username: DEFAULT_ADMIN_USER, password_hash: newHash }]);
+          if (existing && existing.length > 0) {
+            await this.supabase
+              .from('administrators')
+              .update({ password_hash: newHash })
+              .eq('username', adminUser);
+          } else {
+            await this.supabase
+              .from('administrators')
+              .insert([{ username: adminUser, password_hash: newHash }]);
+          }
         }
       } catch (err) {
         console.warn('Could not sync admin password to Supabase:', err);
@@ -603,7 +606,7 @@ class RedPulseStore {
         await this.supabase
           .from('administrators')
           .update({ password_hash: defaultHash })
-          .eq('username', DEFAULT_ADMIN_USER);
+          .in('username', DEFAULT_ADMIN_USERS);
       } catch (err) {
         console.warn('Could not reset admin password in Supabase:', err);
       }
