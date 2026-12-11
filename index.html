@@ -408,39 +408,52 @@
           </div>
         </div>
 
-        <!-- Donor Roster Table Column -->
+        <!-- Public Cooldown Guide & Quick Eligibility Checker Column -->
         <div class="col-lg-7">
-          <div class="card card-custom h-100 p-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-              <div>
-                <h5 class="fw-bold mb-0"><i class="fa-solid fa-users text-danger me-2"></i>Registered Donors Directory</h5>
-                <small class="text-muted">Query-driven verification &amp; 90-day cooldown status</small>
+          <div class="card card-custom h-100 p-4 d-flex flex-column justify-content-between">
+            <div>
+              <div class="card-custom-header p-0 pb-3 mb-3 border-bottom">
+                <h5 class="fw-bold mb-1"><i class="fa-solid fa-heart-pulse text-danger me-2"></i>90-Day Cooldown &amp; Donor Privacy</h5>
+                <small class="text-muted">Physiological recovery rules &amp; quick eligibility self-check</small>
               </div>
-              <div class="mt-2 mt-sm-0" style="width: 200px;">
-                <input type="text" id="donor-search-input" class="form-control form-control-sm" placeholder="Search donors...">
+
+              <div class="row g-3 mb-4">
+                <div class="col-sm-6">
+                  <div class="p-3 bg-light rounded-3 h-100 border">
+                    <div class="fw-bold text-dark mb-1"><i class="fa-solid fa-hourglass-half text-warning me-2"></i>90-Day Recovery Rule</div>
+                    <p class="small text-muted mb-0">
+                      Voluntary donors must complete a mandatory <strong>90-day interval</strong> between whole-blood donations to ensure safe hemoglobin recovery.
+                    </p>
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="p-3 bg-light rounded-3 h-100 border">
+                    <div class="fw-bold text-dark mb-1"><i class="fa-solid fa-shield-halved text-success me-2"></i>Protected Donor Roster</div>
+                    <p class="small text-muted mb-0">
+                      To protect donor contact privacy, the complete Registered Donors Directory and cooldown logs are accessible only inside the <strong>Admin Portal</strong>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-3 border rounded-3 bg-white">
+                <h6 class="fw-bold mb-2"><i class="fa-solid fa-calendar-check text-danger me-2"></i>Quick Cooldown Self-Check</h6>
+                <label class="form-label small text-muted">Select your last donation date to check eligibility:</label>
+                <input type="date" id="quick_cooldown_date" class="form-control mb-2">
+                <div id="quick-cooldown-result" class="cooldown-box eligible mt-2">
+                  <i class="fa-solid fa-circle-info fs-5"></i>
+                  <div class="small">Select a date above (or leave blank if first-time donor) to verify your 90-day cooldown status.</div>
+                </div>
               </div>
             </div>
 
-            <div class="table-responsive">
-              <table class="custom-table table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Donor Name</th>
-                    <th>Group</th>
-                    <th>Contact</th>
-                    <th>Last Donated</th>
-                    <th>Eligibility</th>
-                    <th class="text-end">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="donor-roster-tbody"></tbody>
-              </table>
-            </div>
-
-            <div class="alert alert-light border small text-muted mt-3 mb-0">
-              <i class="fa-solid fa-lightbulb text-warning me-1"></i>
-              <strong>Tip:</strong> Clicking <em>"Log Donation"</em> automatically updates the donor's <code>last_donation_date</code> to today, adds +1 unit to the corresponding blood group inventory, and resets their 90-day cooldown counter.
+            <div class="mt-4 pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="small text-muted">
+                <i class="fa-solid fa-lock me-1"></i> Staff or Administrator? View full donor directory &amp; log donations:
+              </span>
+              <button type="button" class="btn btn-sm btn-outline-danger" data-view-target="view-admin">
+                <i class="fa-solid fa-users-gear me-1"></i> Open Admin Donor Directory
+              </button>
             </div>
           </div>
         </div>
@@ -606,6 +619,11 @@
           </button>
         </li>
         <li class="nav-item">
+          <button class="nav-link" data-bs-toggle="pill" data-bs-target="#admin-tab-donors">
+            <i class="fa-solid fa-users me-1"></i> Donors &amp; Cooldown Directory
+          </button>
+        </li>
+        <li class="nav-item">
           <button class="nav-link" data-bs-toggle="pill" data-bs-target="#admin-tab-stock">
             <i class="fa-solid fa-boxes-packing me-1"></i> Stock Reserve Management
           </button>
@@ -654,7 +672,49 @@
           </div>
         </div>
 
-        <!-- Sub-Tab 2: Stock Management Console -->
+        <!-- Sub-Tab 2: Donors & Cooldown Directory -->
+        <div class="tab-pane fade" id="admin-tab-donors">
+          <div class="card card-custom p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+              <div>
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-users text-danger me-2"></i>Registered Donors &amp; 90-Day Cooldown Directory</h5>
+                <small class="text-muted">Verify donor eligibility, inspect cooldown intervals, and log new donations</small>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <select id="donor-eligibility-filter" class="form-select form-select-sm" style="width: 170px;">
+                  <option value="ALL" selected>All Donors</option>
+                  <option value="ELIGIBLE">Eligible Now</option>
+                  <option value="COOLDOWN">In 90-Day Cooldown</option>
+                </select>
+                <input type="text" id="donor-search-input" class="form-control form-control-sm" style="width: 210px;" placeholder="Search name, group, city...">
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="custom-table table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Donor Name</th>
+                    <th>Group</th>
+                    <th>Contact</th>
+                    <th>Last Donated</th>
+                    <th>Cooldown / Eligibility</th>
+                    <th class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="donor-roster-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="alert alert-light border small text-muted mt-3 mb-0">
+              <i class="fa-solid fa-lightbulb text-warning me-1"></i>
+              <strong>Tip:</strong> Clicking <em>"Log Donation"</em> updates the donor's <code>last_donation_date</code> to today, adds +1 unit to the matching blood group inventory, and resets their 90-day cooldown counter.
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-Tab 3: Stock Management Console -->
         <div class="tab-pane fade" id="admin-tab-stock">
           <div class="card card-custom p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">

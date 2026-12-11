@@ -667,6 +667,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupRequestTracker();
   setupSupabaseModal();
 
+  // Support direct hash navigation (e.g. #view-inventory, #view-donors)
+  const hashView = window.location.hash.replace('#', '');
+  if (hashView && document.getElementById(hashView)) {
+    switchView(hashView);
+  }
+
   // Initialize Supabase Connection
   await store.initSupabase();
 });
@@ -674,8 +680,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 function refreshAllViews() {
   renderHeroStats();
   renderPublicInventory();
-  renderDonorTable();
-  renderRequisitionAdjudication();
+  renderDonorTable(
+    document.getElementById('donor-search-input')?.value || '',
+    document.getElementById('donor-eligibility-filter')?.value || 'ALL'
+  );
+  renderRequisitionAdjudication(document.getElementById('admin-req-filter')?.value || 'ALL');
   renderAdminStockConsole();
 }
 
@@ -721,6 +730,10 @@ function switchView(viewId) {
   if (viewId === 'view-admin') {
     renderAdminStockConsole();
     renderRequisitionAdjudication();
+    renderDonorTable(
+      document.getElementById('donor-search-input')?.value || '',
+      document.getElementById('donor-eligibility-filter')?.value || 'ALL'
+    );
   }
   if (viewId === 'view-home') renderHeroStats();
 }
@@ -801,7 +814,7 @@ function renderPublicInventory(filterGroup = 'ALL') {
 }
 
 // 3. Donor Onboarding & Eligibility Verification
-function renderDonorTable(searchTerm = '') {
+function renderDonorTable(searchTerm = '', eligibilityFilter = 'ALL') {
   const tbody = document.getElementById('donor-roster-tbody');
   if (!tbody) return;
 
@@ -810,10 +823,15 @@ function renderDonorTable(searchTerm = '') {
 
   const filtered = donors.filter(d => {
     const term = searchTerm.toLowerCase();
-    return d.full_name.toLowerCase().includes(term) ||
+    const matchesSearch = d.full_name.toLowerCase().includes(term) ||
            d.blood_group.toLowerCase().includes(term) ||
            d.city.toLowerCase().includes(term) ||
            d.contact_no.includes(term);
+
+    if (!matchesSearch) return false;
+    if (eligibilityFilter === 'ELIGIBLE') return store.checkDonorEligibility(d.last_donation_date).isEligible;
+    if (eligibilityFilter === 'COOLDOWN') return !store.checkDonorEligibility(d.last_donation_date).isEligible;
+    return true;
   });
 
   if (filtered.length === 0) {
@@ -1015,24 +1033,24 @@ function setupForms() {
   attachPhoneValidation('donor_contact', 'donor-phone-feedback');
   attachPhoneValidation('req_contact_no', 'req-phone-feedback');
 
-  const lastDonationInput = document.getElementById('donor_last_date');
-  const cooldownFeedback = document.getElementById('donor-cooldown-feedback');
+  const bindCooldownChecker = (inputId, feedbackId) => {
+    const dateInput = document.getElementById(inputId);
+    const feedbackEl = document.getElementById(feedbackId);
+    if (!dateInput || !feedbackEl) return;
 
-  if (lastDonationInput && cooldownFeedback) {
-    lastDonationInput.addEventListener('change', () => {
-      const val = lastDonationInput.value;
-      const res = store.checkDonorEligibility(val);
+    dateInput.addEventListener('change', () => {
+      const res = store.checkDonorEligibility(dateInput.value);
       if (res.isEligible) {
-        cooldownFeedback.className = 'cooldown-box eligible';
-        cooldownFeedback.innerHTML = `
+        feedbackEl.className = 'cooldown-box eligible';
+        feedbackEl.innerHTML = `
           <i class="fa-solid fa-circle-check fs-4"></i>
           <div>
             <strong>Eligible to Donate:</strong> ${res.message}
           </div>
         `;
       } else {
-        cooldownFeedback.className = 'cooldown-box ineligible';
-        cooldownFeedback.innerHTML = `
+        feedbackEl.className = 'cooldown-box ineligible';
+        feedbackEl.innerHTML = `
           <i class="fa-solid fa-triangle-exclamation fs-4"></i>
           <div>
             <strong>Mandatory Cooldown Active:</strong> ${res.message}<br>
@@ -1041,7 +1059,10 @@ function setupForms() {
         `;
       }
     });
-  }
+  };
+
+  bindCooldownChecker('donor_last_date', 'donor-cooldown-feedback');
+  bindCooldownChecker('quick_cooldown_date', 'quick-cooldown-result');
 
   // Donor Registration Form Submit
   const donorForm = document.getElementById('donor-registration-form');
@@ -1170,11 +1191,15 @@ function setupForms() {
   }
 
   const donorSearchInput = document.getElementById('donor-search-input');
-  if (donorSearchInput) {
-    donorSearchInput.addEventListener('input', (e) => {
-      renderDonorTable(e.target.value);
-    });
-  }
+  const donorEligibilityFilter = document.getElementById('donor-eligibility-filter');
+  const refreshAdminDonorTable = () => {
+    renderDonorTable(
+      donorSearchInput ? donorSearchInput.value : '',
+      donorEligibilityFilter ? donorEligibilityFilter.value : 'ALL'
+    );
+  };
+  if (donorSearchInput) donorSearchInput.addEventListener('input', refreshAdminDonorTable);
+  if (donorEligibilityFilter) donorEligibilityFilter.addEventListener('change', refreshAdminDonorTable);
 
   const adminFilterSelect = document.getElementById('admin-req-filter');
   if (adminFilterSelect) {
