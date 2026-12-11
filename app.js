@@ -601,6 +601,31 @@ class RedPulseStore {
     return { success: true, request: req, remainingUnits: inv.available_units };
   }
 
+  async deleteRequest(requestId) {
+    const idNum = parseInt(requestId, 10);
+    const idx = this.data.requests.findIndex(r => r.request_id === idNum);
+    if (idx === -1) return { success: false, message: 'Request ID not found.' };
+
+    const [removed] = this.data.requests.splice(idx, 1);
+    this.saveState();
+
+    if (this.supabase && this.isSupabaseConnected) {
+      try {
+        const { error } = await this.supabase
+          .from('blood_requests')
+          .delete()
+          .eq('request_id', idNum);
+        if (error) {
+          console.error('Supabase request delete error:', error);
+        }
+      } catch (err) {
+        console.error('Supabase request delete error:', err);
+      }
+    }
+
+    return { success: true, request: removed };
+  }
+
   // --- Admin Authentication & Password Management ---
   isAdminAuthenticated() {
     return sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
@@ -1132,8 +1157,11 @@ function renderRequisitionAdjudication(statusFilter = 'ALL') {
             <i class="fa-solid fa-circle-check me-1"></i> Mark Fulfilled
           </button>
         ` : `
-          <span class="text-muted small">Adjudicated</span>
+          <span class="text-muted small me-1">Adjudicated</span>
         `}
+        <button class="btn btn-sm btn-outline-danger req-delete-btn ms-1" data-id="${req.request_id}" title="Delete Request">
+          <i class="fa-solid fa-trash"></i>
+        </button>
       </td>
     `;
     tbody.appendChild(tr);
@@ -1159,6 +1187,20 @@ function renderRequisitionAdjudication(statusFilter = 'ALL') {
         refreshAllViews();
       } else {
         alert(res.message);
+      }
+    });
+  });
+
+  tbody.querySelectorAll('.req-delete-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-id');
+      if (!confirm(`Delete emergency request #${id}? This action cannot be undone.`)) return;
+      const res = await store.deleteRequest(id);
+      if (res.success) {
+        showToast(`Request #${id} deleted.`, 'info');
+        refreshAllViews();
+      } else {
+        showToast(res.message, 'error');
       }
     });
   });

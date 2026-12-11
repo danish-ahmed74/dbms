@@ -192,6 +192,20 @@ app.put('/api/requests/:request_id/adjudicate', async (req, res) => {
   }
 });
 
+// 8. DELETE Blood Request (Admin)
+app.delete('/api/requests/:request_id', async (req, res) => {
+  const { request_id } = req.params;
+  try {
+    const [result] = await pool.query('DELETE FROM BLOOD_REQUESTS WHERE request_id = ?', [request_id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, error: 'Request not found' });
+    }
+    res.json({ success: true, message: `Request #${request_id} deleted.` });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Fallback to index.html
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
