@@ -379,6 +379,14 @@ class RedPulseStore {
     const donor = this.data.donors.find(d => d.donor_id === parseInt(donorId, 10));
     if (!donor) return { success: false, message: 'Donor not found' };
 
+    const elig = this.checkDonorEligibility(donor.last_donation_date);
+    if (!elig.isEligible) {
+      return {
+        success: false,
+        message: `Cannot approve donation for ${donor.full_name}: max 1 unit allowed per 90-day cycle (${elig.daysRemaining} days remaining in cooldown).`
+      };
+    }
+
     const todayStr = new Date().toISOString().substring(0, 10);
     donor.last_donation_date = todayStr;
     await this.updateInventoryUnits(donor.blood_group, 1);
@@ -871,21 +879,28 @@ function renderDonorTable(searchTerm = '', eligibilityFilter = 'ALL') {
         }
       </td>
       <td class="text-end">
-        <button class="btn btn-sm btn-outline-danger record-donation-btn" data-donor-id="${donor.donor_id}">
-          <i class="fa-solid fa-hand-holding-droplet me-1"></i> Log Donation
-        </button>
+        ${elig.isEligible
+          ? `<button class="btn btn-sm btn-outline-danger record-donation-btn" data-donor-id="${donor.donor_id}">
+               <i class="fa-solid fa-hand-holding-droplet me-1"></i> Approve Donation (+1 Unit)
+             </button>`
+          : `<button class="btn btn-sm btn-outline-secondary" disabled title="${escapeHtml(elig.message)}">
+               <i class="fa-solid fa-ban me-1"></i> Locked (${elig.daysRemaining}d Cooldown)
+             </button>`
+        }
       </td>
     `;
     tbody.appendChild(tr);
   });
 
   tbody.querySelectorAll('.record-donation-btn').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', async () => {
       const donorId = btn.getAttribute('data-donor-id');
       const res = await store.recordDonation(donorId);
       if (res.success) {
-        showToast(`Donation recorded for ${res.donor.full_name}! +1 unit added to ${res.blood_group} inventory.`, 'success');
+        showToast(`Approved 1 unit donation for ${res.donor.full_name}! +1 unit added to ${res.blood_group} inventory. 90-day cooldown started.`, 'success');
         refreshAllViews();
+      } else {
+        showToast(res.message, 'error');
       }
     });
   });
