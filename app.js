@@ -212,7 +212,11 @@ class RedPulseStore {
   constructor() {
     this.supabase = null;
     this.isSupabaseConnected = false;
+    this.seenRequestIds = new Set();
+    this.realtimeChannel = null;
+    this.pollIntervalId = null;
     this.loadState();
+    this.data.requests.forEach(r => this.seenRequestIds.add(r.request_id));
   }
 
   loadState() {
@@ -253,6 +257,7 @@ class RedPulseStore {
           this.isSupabaseConnected = true;
           this.updateConnectionBadge(true);
           await this.syncFromSupabase();
+          this.startRequestWatcher();
           return { success: true };
         } else {
           console.warn('Supabase test query warning:', error.message);
@@ -354,6 +359,7 @@ class RedPulseStore {
             medical_report_data: unpacked.reportData
           };
         });
+        this.data.requests.forEach(r => this.seenRequestIds.add(r.request_id));
       }
 
       this.saveState();
@@ -548,7 +554,92 @@ class RedPulseStore {
       }
     }
 
+    this.seenRequestIds.add(newRequest.request_id);
+    if (this.isAdminAuthenticated()) {
+      notifyAdminNewRequest(newRequest);
+    }
+
     return newRequest;
+  }
+
+  startRequestWatcher() {
+    if (!this.supabase || !this.isSupabaseConnected) return;
+
+    // 1. Supabase Realtime subscription for instant INSERT notifications
+    if (!this.realtimeChannel) {
+      try {
+        this.realtimeChannel = this.supabase
+          .channel('admin-blood-requests-watch')
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'blood_requests' },
+            async (payload) => {
+              const row = payload && payload.new;
+              if (row && !this.seenRequestIds.has(row.request_id)) {
+                await this.handleIncomingSupabaseRequest(row);
+              }
+            }
+          )
+          .subscribe();
+      } catch (err) {
+        console.warn('Supabase realtime subscription fallback to polling:', err);
+      }
+    }
+
+    // 2. Polling fallback every 8 seconds if Realtime replication is not enabled
+    if (!this.pollIntervalId) {
+      this.pollIntervalId = setInterval(async () => {
+        if (!this.supabase || !this.isSupabaseConnected) return;
+        try {
+          const { data, error } = await this.supabase
+            .from('blood_requests')
+            .select('*')
+            .order('request_id', { ascending: false })
+            .limit(5);
+
+          if (!error && data && data.length > 0) {
+            for (const row of data.slice().reverse()) {
+              if (!this.seenRequestIds.has(row.request_id)) {
+                await this.handleIncomingSupabaseRequest(row);
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Request poll error:', err);
+        }
+      }, 8000);
+    }
+  }
+
+  async handleIncomingSupabaseRequest(row) {
+    this.seenRequestIds.add(row.request_id);
+    const unpacked = unpackAdminNotes(row.admin_notes);
+    const formattedReq = {
+      request_id: row.request_id,
+      patient_name: row.patient_name,
+      blood_group_needed: row.blood_group_needed,
+      units_requested: row.units_requested,
+      hospital_name: row.hospital_name,
+      contact_person: row.contact_person,
+      contact_no: row.contact_no,
+      request_date: row.request_date ? row.request_date.replace('T', ' ').substring(0, 16) : 'Just now',
+      status: row.status || 'Pending',
+      priority: row.priority || 'Normal',
+      notes: unpacked.note,
+      medical_report_name: unpacked.reportName,
+      medical_report_data: unpacked.reportData
+    };
+
+    if (!this.data.requests.some(r => r.request_id === formattedReq.request_id)) {
+      this.data.requests.unshift(formattedReq);
+      this.saveState();
+    }
+
+    refreshAllViews();
+
+    if (this.isAdminAuthenticated()) {
+      notifyAdminNewRequest(formattedReq);
+    }
   }
 
   async adjudicateRequest(requestId, action, notes = '') {
@@ -817,6 +908,92 @@ function refreshAllViews() {
   );
   renderRequisitionAdjudication(document.getElementById('admin-req-filter')?.value || 'ALL');
   renderAdminStockConsole();
+  updateAdminPendingBadge();
+}
+
+function updateAdminPendingBadge() {
+  const badge = document.getElementById('nav-admin-pending-badge');
+  if (!badge) return;
+  const pendingCount = store.getRequests().filter(r => r.status === 'Pending').length;
+  if (pendingCount > 0) {
+    badge.textContent = pendingCount;
+    badge.classList.remove('d-none');
+  } else {
+    badge.classList.add('d-none');
+  }
+}
+
+function playAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [880, 1174.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.14);
+      gain.gain.setValueAtTime(0.08, now + i * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.14);
+      osc.stop(now + i * 0.14 + 0.24);
+    });
+  } catch (e) {
+    // Audio playback may be blocked prior to user gesture
+  }
+}
+
+function notifyAdminNewRequest(req) {
+  playAlertChime();
+  const modalEl = document.getElementById('adminIncomingRequestModal');
+  const bodyEl = document.getElementById('adminIncomingRequestBody');
+  const openBtn = document.getElementById('btn-popup-open-admin');
+
+  if (!modalEl || !bodyEl) {
+    showToast(`New Blood Request #${req.request_id}: ${req.units_requested} unit(s) of ${req.blood_group_needed} for ${req.patient_name}`, 'info');
+    return;
+  }
+
+  bodyEl.innerHTML = `
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <span class="badge bg-danger fs-6 px-3 py-2">${escapeHtml(req.blood_group_needed)} &bull; ${req.units_requested} Unit(s)</span>
+      <span class="text-muted small fw-semibold">#REQ-${req.request_id}</span>
+    </div>
+    <ul class="list-group list-group-flush border rounded-3 mb-2">
+      <li class="list-group-item d-flex justify-content-between">
+        <span class="text-muted">Patient</span>
+        <strong>${escapeHtml(req.patient_name)}</strong>
+      </li>
+      <li class="list-group-item d-flex justify-content-between">
+        <span class="text-muted">Hospital</span>
+        <strong>${escapeHtml(req.hospital_name)}</strong>
+      </li>
+      <li class="list-group-item d-flex justify-content-between">
+        <span class="text-muted">Contact</span>
+        <span>${escapeHtml(req.contact_person)} (${escapeHtml(req.contact_no)})</span>
+      </li>
+      <li class="list-group-item">
+        <span class="text-muted d-block small">Clinical Diagnosis</span>
+        <span>${req.notes ? escapeHtml(req.notes) : '<em class="text-muted">None provided</em>'}</span>
+      </li>
+    </ul>
+    ${req.medical_report_data ? '<div class="small text-primary"><i class="fa-solid fa-file-medical me-1"></i> Medical report attached for review.</div>' : ''}
+  `;
+
+  if (openBtn) {
+    openBtn.onclick = () => {
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      if (modal) modal.hide();
+      switchView('view-admin');
+      const adjTabBtn = document.querySelector('[data-bs-target="#admin-tab-adjudicate"]');
+      if (adjTabBtn) bootstrap.Tab.getOrCreateInstance(adjTabBtn).show();
+    };
+  }
+
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 // View Navigation Router
@@ -1612,6 +1789,7 @@ function setupSupabaseModal() {
         store.isSupabaseConnected = true;
         store.updateConnectionBadge(true);
         await store.syncFromSupabase();
+        store.startRequestWatcher();
 
         feedbackEl.className = 'alert alert-success py-2 small mb-3';
         feedbackEl.innerHTML = '<i class="fa-solid fa-circle-check me-1"></i> Connected to Supabase successfully! Live database synchronized.';

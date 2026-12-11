@@ -88,6 +88,7 @@
           <li class="nav-item">
             <a class="nav-link custom-nav" href="#" data-view-target="view-admin">
               <i class="fa-solid fa-sliders me-1"></i> Admin Console
+              <span id="nav-admin-pending-badge" class="badge bg-warning text-dark ms-1 d-none">0</span>
             </a>
           </li>
         </ul>
@@ -876,6 +877,27 @@
           </button>
           <button type="button" class="btn btn-link btn-sm text-secondary w-100 mt-2" id="btn-disconnect-supabase">
             Disconnect / Use Local Mode
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN INCOMING REQUEST POPUP NOTIFICATION MODAL -->
+  <div class="modal fade" id="adminIncomingRequestModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content card-custom border-danger">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title fw-bold">
+            <i class="fa-solid fa-bell fa-shake me-2"></i>New Blood Request Arrived!
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4" id="adminIncomingRequestBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Dismiss</button>
+          <button type="button" class="btn btn-crimson" id="btn-popup-open-admin">
+            <i class="fa-solid fa-gavel me-1"></i> Open Admin Queue
           </button>
         </div>
       </div>
