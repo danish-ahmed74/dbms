@@ -12,6 +12,92 @@ const DEFAULT_ADMIN_USER = 'admin';
 const DEFAULT_ADMIN_USERS = ['admin', 'danish'];
 const DEFAULT_ADMIN_PASS = 'admin123';
 
+function packAdminNotes(noteText, reportName, reportData) {
+  const cleanNote = (noteText || '').trim();
+  if (!reportName || !reportData) return cleanNote || null;
+  return JSON.stringify({
+    __redpulse_meta: true,
+    note: cleanNote,
+    reportName: reportName,
+    reportData: reportData
+  });
+}
+
+function unpackAdminNotes(rawValue) {
+  if (!rawValue) return { note: '', reportName: '', reportData: '' };
+  if (typeof rawValue === 'string' && rawValue.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawValue);
+      if (parsed && parsed.__redpulse_meta) {
+        return {
+          note: parsed.note || '',
+          reportName: parsed.reportName || '',
+          reportData: parsed.reportData || ''
+        };
+      }
+    } catch (e) {
+      // Fall through to plain text note
+    }
+  }
+  return { note: String(rawValue), reportName: '', reportData: '' };
+}
+
+function readMedicalReportFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve(null);
+    const maxBytes = 2 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      return reject(new Error('Medical report file size must be 2 MB or less.'));
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, data: reader.result });
+    reader.onerror = () => reject(new Error('Failed to read medical report file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function viewMedicalReport(reportName, reportData) {
+  let modalEl = document.getElementById('medicalReportPreviewModal');
+  if (!modalEl) {
+    modalEl = document.createElement('div');
+    modalEl.id = 'medicalReportPreviewModal';
+    modalEl.className = 'modal fade';
+    modalEl.tabIndex = -1;
+    modalEl.innerHTML = `
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content card-custom">
+          <div class="modal-header bg-danger text-white">
+            <h5 class="modal-title" id="medReportModalTitle"><i class="fa-solid fa-file-medical me-2"></i>Medical Report</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body p-3 text-center" id="medReportModalBody"></div>
+          <div class="modal-footer">
+            <a id="medReportDownloadLink" class="btn btn-outline-danger" download="medical_report">
+              <i class="fa-solid fa-download me-1"></i> Download Report
+            </a>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modalEl);
+  }
+
+  document.getElementById('medReportModalTitle').innerHTML = `<i class="fa-solid fa-file-medical me-2"></i>${escapeHtml(reportName || 'Medical Report')}`;
+  const downloadLink = document.getElementById('medReportDownloadLink');
+  downloadLink.href = reportData;
+  downloadLink.download = reportName || 'medical_report';
+
+  const body = document.getElementById('medReportModalBody');
+  if (reportData.startsWith('data:application/pdf')) {
+    body.innerHTML = `<iframe src="${reportData}" style="width:100%; height:500px; border:none; border-radius:8px;"></iframe>`;
+  } else {
+    body.innerHTML = `<img src="${reportData}" alt="Medical Report" class="img-fluid rounded border" style="max-height: 500px;">`;
+  }
+
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
 function validatePhoneNumber(rawPhone) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
   // Allow 10 digits, or 12 digits starting with 91
@@ -250,19 +336,24 @@ class RedPulseStore {
         .order('request_id', { ascending: false });
 
       if (!reqErr && reqsData) {
-        this.data.requests = reqsData.map(r => ({
-          request_id: r.request_id,
-          patient_name: r.patient_name,
-          blood_group_needed: r.blood_group_needed,
-          units_requested: r.units_requested,
-          hospital_name: r.hospital_name,
-          contact_person: r.contact_person,
-          contact_no: r.contact_no,
-          request_date: r.request_date ? r.request_date.replace('T', ' ').substring(0, 16) : '',
-          status: r.status,
-          priority: r.priority || 'Normal',
-          notes: r.admin_notes || ''
-        }));
+        this.data.requests = reqsData.map(r => {
+          const unpacked = unpackAdminNotes(r.admin_notes);
+          return {
+            request_id: r.request_id,
+            patient_name: r.patient_name,
+            blood_group_needed: r.blood_group_needed,
+            units_requested: r.units_requested,
+            hospital_name: r.hospital_name,
+            contact_person: r.contact_person,
+            contact_no: r.contact_no,
+            request_date: r.request_date ? r.request_date.replace('T', ' ').substring(0, 16) : '',
+            status: r.status,
+            priority: r.priority || 'Normal',
+            notes: unpacked.note,
+            medical_report_name: unpacked.reportName,
+            medical_report_data: unpacked.reportData
+          };
+        });
       }
 
       this.saveState();
@@ -426,7 +517,9 @@ class RedPulseStore {
       request_date: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'Pending',
       priority: req.priority || 'Normal',
-      notes: req.notes || ''
+      notes: req.notes || '',
+      medical_report_name: req.medical_report_name || '',
+      medical_report_data: req.medical_report_data || ''
     };
 
     this.data.requests.unshift(newRequest);
@@ -434,6 +527,7 @@ class RedPulseStore {
 
     if (this.supabase && this.isSupabaseConnected) {
       try {
+        const packedNotes = packAdminNotes(newRequest.notes, newRequest.medical_report_name, newRequest.medical_report_data);
         const { data, error } = await this.supabase.from('blood_requests').insert([{
           patient_name: newRequest.patient_name,
           blood_group_needed: newRequest.blood_group_needed,
@@ -442,7 +536,7 @@ class RedPulseStore {
           contact_person: newRequest.contact_person,
           contact_no: newRequest.contact_no,
           status: 'Pending',
-          admin_notes: newRequest.notes || null
+          admin_notes: packedNotes
         }]).select();
 
         if (data && data[0]) {
@@ -487,9 +581,10 @@ class RedPulseStore {
 
     if (this.supabase && this.isSupabaseConnected) {
       try {
+        const packedNotes = packAdminNotes(req.notes, req.medical_report_name, req.medical_report_data);
         await this.supabase
           .from('blood_requests')
-          .update({ status: req.status, admin_notes: req.notes || null })
+          .update({ status: req.status, admin_notes: packedNotes })
           .eq('request_id', requestId);
 
         if (action === 'Approve') {
@@ -996,6 +1091,19 @@ function renderRequisitionAdjudication(statusFilter = 'ALL') {
       <td>
         <div class="fw-bold">${escapeHtml(req.patient_name)}</div>
         <small class="text-muted"><i class="fa-regular fa-hospital me-1"></i>${escapeHtml(req.hospital_name)}</small>
+        <div class="mt-1 small">
+          <span class="d-inline-block bg-light border rounded px-2 py-1 text-dark">
+            <i class="fa-solid fa-notes-medical text-danger me-1"></i>
+            <strong>Diagnosis:</strong> ${req.notes ? escapeHtml(req.notes) : '<span class="text-muted fst-italic">None provided</span>'}
+          </span>
+        </div>
+        ${req.medical_report_data ? `
+          <div class="mt-1">
+            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 view-report-btn" data-id="${req.request_id}">
+              <i class="fa-solid fa-file-medical me-1"></i> View Medical Report (${escapeHtml(req.medical_report_name || 'File')})
+            </button>
+          </div>
+        ` : ''}
       </td>
       <td>
         <span class="badge bg-danger fs-6">${req.blood_group_needed}</span>
@@ -1029,6 +1137,16 @@ function renderRequisitionAdjudication(statusFilter = 'ALL') {
       </td>
     `;
     tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll('.view-report-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = parseInt(btn.getAttribute('data-id'), 10);
+      const req = store.getRequests().find(r => r.request_id === id);
+      if (req && req.medical_report_data) {
+        viewMedicalReport(req.medical_report_name, req.medical_report_data);
+      }
+    });
   });
 
   tbody.querySelectorAll('.req-action-btn').forEach(btn => {
@@ -1161,12 +1279,42 @@ function setupForms() {
     if (bgSelect) bgSelect.addEventListener('change', updateStockWarning);
     if (unitsInput) unitsInput.addEventListener('input', updateStockWarning);
 
+    const reportInput = document.getElementById('req_medical_report');
+    const reportFeedback = document.getElementById('req-report-feedback');
+    if (reportInput && reportFeedback) {
+      reportInput.addEventListener('change', () => {
+        const file = reportInput.files && reportInput.files[0];
+        if (!file) {
+          reportFeedback.className = 'form-text text-muted';
+          reportFeedback.textContent = "Attach doctor's prescription, lab report, or requisition slip for admin verification.";
+          return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+          reportFeedback.className = 'form-text text-danger';
+          reportFeedback.textContent = 'File exceeds 2 MB limit. Please choose a smaller file.';
+          reportInput.value = '';
+        } else {
+          reportFeedback.className = 'form-text text-success';
+          reportFeedback.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i> Attached: ${escapeHtml(file.name)} (${Math.round(file.size / 1024)} KB)`;
+        }
+      });
+    }
+
     requestForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const phoneCheck = validatePhoneNumber(document.getElementById('req_contact_no').value);
       if (!phoneCheck.valid) {
         showToast(phoneCheck.message, 'error');
         document.getElementById('req_contact_no').focus();
+        return;
+      }
+
+      let reportFileData = null;
+      try {
+        const file = reportInput && reportInput.files && reportInput.files[0];
+        reportFileData = await readMedicalReportFile(file);
+      } catch (err) {
+        showToast(err.message, 'error');
         return;
       }
 
@@ -1178,12 +1326,18 @@ function setupForms() {
         contact_person: document.getElementById('req_contact_person').value.trim(),
         contact_no: phoneCheck.formatted,
         priority: document.getElementById('req_priority').value,
-        notes: document.getElementById('req_notes').value.trim()
+        notes: document.getElementById('req_notes').value.trim(),
+        medical_report_name: reportFileData ? reportFileData.name : '',
+        medical_report_data: reportFileData ? reportFileData.data : ''
       };
 
       const newReq = await store.addRequest(reqObj);
       showToast(`Emergency Requisition #${newReq.request_id} created! Logged in database.`, 'success');
       requestForm.reset();
+      if (reportFeedback) {
+        reportFeedback.className = 'form-text text-muted';
+        reportFeedback.textContent = "Attach doctor's prescription, lab report, or requisition slip for admin verification.";
+      }
       const reqPhoneEl = document.getElementById('req_contact_no');
       const reqPhoneFeedbackEl = document.getElementById('req-phone-feedback');
       if (reqPhoneEl) reqPhoneEl.classList.remove('is-valid', 'is-invalid');
