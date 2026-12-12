@@ -1157,7 +1157,7 @@ function switchView(viewId) {
     return;
   }
 
-  if ((viewId === 'view-request' || viewId === 'view-tracker') && !store.isUserAuthenticated()) {
+  if ((viewId === 'view-donors' || viewId === 'view-request' || viewId === 'view-tracker') && !store.isUserAuthenticated()) {
     promptUserAuth(viewId);
     return;
   }
@@ -1175,6 +1175,19 @@ function switchView(viewId) {
       nl.classList.add('active');
     }
   });
+
+  if (viewId === 'view-donors') {
+    const currentUser = store.getCurrentUser();
+    if (currentUser) {
+      const nameEl = document.getElementById('donor_name');
+      const phoneEl = document.getElementById('donor_contact');
+      if (nameEl && !nameEl.value.trim()) nameEl.value = currentUser.full_name;
+      if (phoneEl && !phoneEl.value.trim() && currentUser.phone_digits) {
+        phoneEl.value = currentUser.phone_digits;
+        phoneEl.dispatchEvent(new Event('input'));
+      }
+    }
+  }
 
   if (viewId === 'view-request') {
     const currentUser = store.getCurrentUser();
@@ -1666,6 +1679,10 @@ function setupForms() {
   if (donorForm) {
     donorForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!store.isUserAuthenticated()) {
+        promptUserAuth('view-donors');
+        return;
+      }
       const age = parseInt(document.getElementById('donor_age').value, 10);
       if (age < 18 || age > 65) {
         alert('Donor must be between 18 and 65 years old to donate blood.');
