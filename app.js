@@ -8,9 +8,12 @@ const SUPABASE_STORAGE_URL_KEY = 'REDPULSE_SUPABASE_URL';
 const SUPABASE_STORAGE_ANON_KEY = 'REDPULSE_SUPABASE_KEY';
 const ADMIN_PASS_HASH_KEY = 'REDPULSE_ADMIN_PASS_HASH';
 const ADMIN_SESSION_KEY = 'REDPULSE_ADMIN_SESSION';
+const USER_ACCOUNTS_KEY = 'REDPULSE_USER_ACCOUNTS';
+const USER_SESSION_KEY = 'REDPULSE_USER_SESSION';
 const DEFAULT_ADMIN_USER = 'admin';
 const DEFAULT_ADMIN_USERS = ['admin', 'danish'];
 const DEFAULT_ADMIN_PASS = 'admin123';
+let pendingUserTargetView = null;
 
 function packAdminNotes(noteText, reportName, reportData) {
   const cleanNote = (noteText || '').trim();
@@ -834,6 +837,105 @@ class RedPulseStore {
     return { success: true, message: `Admin password reset to default (${DEFAULT_ADMIN_PASS}).` };
   }
 
+  // --- Public User Authentication (Login / Sign Up) ---
+  getUserAccounts() {
+    try {
+      return JSON.parse(localStorage.getItem(USER_ACCOUNTS_KEY) || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  getCurrentUser() {
+    try {
+      const raw = sessionStorage.getItem(USER_SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  isUserAuthenticated() {
+    return Boolean(this.getCurrentUser()) || this.isAdminAuthenticated();
+  }
+
+  logoutUser() {
+    sessionStorage.removeItem(USER_SESSION_KEY);
+  }
+
+  async registerUser({ full_name, email, phone, password }) {
+    const cleanName = (full_name || '').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const phoneCheck = validatePhoneNumber(phone);
+    if (!cleanName || !cleanEmail || !phoneCheck.valid) {
+      return { success: false, message: !phoneCheck.valid ? phoneCheck.message : 'Please fill in all required fields.' };
+    }
+    if (!password || password.length < 4) {
+      return { success: false, message: 'Password must be at least 4 characters long.' };
+    }
+
+    const accounts = this.getUserAccounts();
+    const duplicate = accounts.find(a => a.email === cleanEmail || a.phone_digits === phoneCheck.digits);
+    if (duplicate) {
+      return { success: false, message: 'An account with this email or phone number already exists. Please login.' };
+    }
+
+    const passHash = await hashAdminPassword(password);
+    const newUser = {
+      user_id: Date.now(),
+      full_name: cleanName,
+      email: cleanEmail,
+      phone: phoneCheck.formatted,
+      phone_digits: phoneCheck.digits,
+      password_hash: passHash,
+      created_at: new Date().toISOString()
+    };
+
+    accounts.push(newUser);
+    localStorage.setItem(USER_ACCOUNTS_KEY, JSON.stringify(accounts));
+
+    const sessionUser = {
+      user_id: newUser.user_id,
+      full_name: newUser.full_name,
+      email: newUser.email,
+      phone_digits: newUser.phone_digits,
+      phone: newUser.phone
+    };
+    sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(sessionUser));
+    return { success: true, user: sessionUser };
+  }
+
+  async loginUser(identifier, password) {
+    const rawId = (identifier || '').trim().toLowerCase();
+    if (!rawId || !password) {
+      return { success: false, message: 'Please enter your email/phone and password.' };
+    }
+
+    const digitsOnly = rawId.replace(/\D/g, '');
+    const normalizedDigits = (digitsOnly.length === 12 && digitsOnly.startsWith('91')) ? digitsOnly.slice(2) : digitsOnly;
+    const inputHash = await hashAdminPassword(password);
+
+    const accounts = this.getUserAccounts();
+    const match = accounts.find(a =>
+      (a.email === rawId || (normalizedDigits.length === 10 && a.phone_digits === normalizedDigits)) &&
+      a.password_hash === inputHash
+    );
+
+    if (!match) {
+      return { success: false, message: 'Invalid email/phone or password. If you are new, please Sign Up.' };
+    }
+
+    const sessionUser = {
+      user_id: match.user_id,
+      full_name: match.full_name,
+      email: match.email,
+      phone_digits: match.phone_digits,
+      phone: match.phone
+    };
+    sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(sessionUser));
+    return { success: true, user: sessionUser };
+  }
+
   // --- 90-Day Cooldown Interval Verification ---
   checkDonorEligibility(lastDonationDateStr) {
     if (!lastDonationDateStr) {
@@ -914,12 +1016,27 @@ function refreshAllViews() {
 
 function updateRoleUI() {
   const isAdmin = store.isAdminAuthenticated();
+  const currentUser = store.getCurrentUser();
+  const isUser = Boolean(currentUser) && !isAdmin;
+
   document.querySelectorAll('.admin-only-ui').forEach(el => {
     el.classList.toggle('d-none', !isAdmin);
   });
   document.querySelectorAll('.guest-only-ui').forEach(el => {
     el.classList.toggle('d-none', isAdmin);
   });
+  document.querySelectorAll('.user-logged-in-ui').forEach(el => {
+    el.classList.toggle('d-none', !isUser);
+  });
+
+  const userAuthBtn = document.getElementById('btn-top-user-auth');
+  if (userAuthBtn) {
+    userAuthBtn.classList.toggle('d-none', isAdmin || isUser);
+  }
+  const topUserNameEl = document.getElementById('top-user-name');
+  if (topUserNameEl && currentUser) {
+    topUserNameEl.textContent = currentUser.full_name;
+  }
 }
 
 function updateAdminPendingBadge() {
@@ -1019,6 +1136,16 @@ function initNavigation() {
   });
 }
 
+function promptUserAuth(targetView = null) {
+  pendingUserTargetView = targetView;
+  const feedbackEl = document.getElementById('user-auth-feedback');
+  if (feedbackEl) feedbackEl.classList.add('d-none');
+  const modalEl = document.getElementById('userAuthModal');
+  if (modalEl) {
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }
+}
+
 function switchView(viewId) {
   if (viewId === 'view-admin' && !store.isAdminAuthenticated()) {
     const loginModalEl = document.getElementById('adminLoginModal');
@@ -1027,6 +1154,11 @@ function switchView(viewId) {
       const modal = bootstrap.Modal.getOrCreateInstance(loginModalEl);
       modal.show();
     }
+    return;
+  }
+
+  if ((viewId === 'view-request' || viewId === 'view-tracker') && !store.isUserAuthenticated()) {
+    promptUserAuth(viewId);
     return;
   }
 
@@ -1043,6 +1175,19 @@ function switchView(viewId) {
       nl.classList.add('active');
     }
   });
+
+  if (viewId === 'view-request') {
+    const currentUser = store.getCurrentUser();
+    if (currentUser) {
+      const personEl = document.getElementById('req_contact_person');
+      const phoneEl = document.getElementById('req_contact_no');
+      if (personEl && !personEl.value.trim()) personEl.value = currentUser.full_name;
+      if (phoneEl && !phoneEl.value.trim() && currentUser.phone_digits) {
+        phoneEl.value = currentUser.phone_digits;
+        phoneEl.dispatchEvent(new Event('input'));
+      }
+    }
+  }
 
   if (viewId === 'view-inventory') renderPublicInventory();
   if (viewId === 'view-donors') renderDonorTable();
@@ -1398,6 +1543,92 @@ function renderRequisitionAdjudication(statusFilter = 'ALL') {
 function setupForms() {
   attachPhoneValidation('donor_contact', 'donor-phone-feedback');
   attachPhoneValidation('req_contact_no', 'req-phone-feedback');
+  attachPhoneValidation('user_signup_phone', 'user-signup-phone-feedback');
+
+  // User Login & Sign Up handlers
+  const userLoginForm = document.getElementById('user-login-form');
+  const userSignupForm = document.getElementById('user-signup-form');
+  const userAuthFeedback = document.getElementById('user-auth-feedback');
+  const topUserLogoutBtn = document.getElementById('btn-top-user-logout');
+
+  const completeUserAuth = (user, message) => {
+    updateRoleUI();
+    const modalEl = document.getElementById('userAuthModal');
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+    showToast(message, 'success');
+    const nextView = pendingUserTargetView;
+    pendingUserTargetView = null;
+    if (nextView) {
+      switchView(nextView);
+    }
+  };
+
+  if (userLoginForm) {
+    userLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (userAuthFeedback) userAuthFeedback.classList.add('d-none');
+      const identifier = document.getElementById('user_login_identifier').value;
+      const password = document.getElementById('user_login_password').value;
+      const res = await store.loginUser(identifier, password);
+      if (res.success) {
+        userLoginForm.reset();
+        completeUserAuth(res.user, `Welcome back, ${res.user.full_name}!`);
+      } else if (userAuthFeedback) {
+        userAuthFeedback.className = 'alert alert-danger py-2 small mb-3';
+        userAuthFeedback.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1"></i> ${escapeHtml(res.message)}`;
+        userAuthFeedback.classList.remove('d-none');
+      }
+    });
+  }
+
+  if (userSignupForm) {
+    userSignupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (userAuthFeedback) userAuthFeedback.classList.add('d-none');
+      const password = document.getElementById('user_signup_password').value;
+      const confirmPass = document.getElementById('user_signup_confirm').value;
+
+      if (password !== confirmPass) {
+        userAuthFeedback.className = 'alert alert-danger py-2 small mb-3';
+        userAuthFeedback.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> Passwords do not match.';
+        userAuthFeedback.classList.remove('d-none');
+        return;
+      }
+
+      const res = await store.registerUser({
+        full_name: document.getElementById('user_signup_name').value,
+        email: document.getElementById('user_signup_email').value,
+        phone: document.getElementById('user_signup_phone').value,
+        password: password
+      });
+
+      if (res.success) {
+        userSignupForm.reset();
+        const suPhone = document.getElementById('user_signup_phone');
+        const suPhoneFb = document.getElementById('user-signup-phone-feedback');
+        if (suPhone) suPhone.classList.remove('is-valid', 'is-invalid');
+        if (suPhoneFb) {
+          suPhoneFb.className = 'form-text text-muted';
+          suPhoneFb.textContent = 'Enter a valid 10-digit mobile number.';
+        }
+        completeUserAuth(res.user, `Account created! Welcome, ${res.user.full_name}.`);
+      } else if (userAuthFeedback) {
+        userAuthFeedback.className = 'alert alert-danger py-2 small mb-3';
+        userAuthFeedback.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1"></i> ${escapeHtml(res.message)}`;
+        userAuthFeedback.classList.remove('d-none');
+      }
+    });
+  }
+
+  if (topUserLogoutBtn) {
+    topUserLogoutBtn.addEventListener('click', () => {
+      store.logoutUser();
+      updateRoleUI();
+      showToast('Logged out of your user account.', 'info');
+      switchView('view-home');
+    });
+  }
 
   const bindCooldownChecker = (inputId, feedbackId) => {
     const dateInput = document.getElementById(inputId);
@@ -1532,6 +1763,10 @@ function setupForms() {
 
     requestForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!store.isUserAuthenticated()) {
+        promptUserAuth('view-request');
+        return;
+      }
       const phoneCheck = validatePhoneNumber(document.getElementById('req_contact_no').value);
       if (!phoneCheck.valid) {
         showToast(phoneCheck.message, 'error');
@@ -1879,6 +2114,10 @@ function setupRequestTracker() {
   if (!trackBtn || !trackInput || !resultDiv) return;
 
   trackBtn.addEventListener('click', () => {
+    if (!store.isUserAuthenticated()) {
+      promptUserAuth('view-tracker');
+      return;
+    }
     const q = trackInput.value.trim().toLowerCase().replace('#req-', '').replace('#', '');
     if (!q) {
       alert('Please enter a Request ID or Patient Name');

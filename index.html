@@ -31,6 +31,15 @@
         <span class="d-none d-md-inline text-light"><i class="fa-solid fa-shield-halved me-1"></i> ACID-Compliant Real-Time Inventory Connected</span>
       </div>
       <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-xs btn-light text-danger fw-semibold py-0 px-2 rounded-pill" id="btn-top-user-auth" data-bs-toggle="modal" data-bs-target="#userAuthModal">
+          <i class="fa-solid fa-user me-1"></i> User Login / Sign Up
+        </button>
+        <span class="badge bg-light text-dark py-1 px-2 rounded-pill d-none user-logged-in-ui" id="badge-top-user-active">
+          <i class="fa-solid fa-user-check text-success me-1"></i> <span id="top-user-name">User</span>
+        </span>
+        <button class="btn btn-xs btn-outline-light py-0 px-2 rounded-pill d-none user-logged-in-ui" id="btn-top-user-logout">
+          <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+        </button>
         <button class="btn btn-xs btn-outline-light py-0 px-2 rounded-pill guest-only-ui" id="btn-top-admin-login" data-bs-toggle="modal" data-bs-target="#adminLoginModal">
           <i class="fa-solid fa-lock me-1"></i> Admin Login
         </button>
@@ -924,6 +933,96 @@
           <button type="button" class="btn btn-crimson" id="btn-popup-open-admin">
             <i class="fa-solid fa-gavel me-1"></i> Open Admin Queue
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- USER LOGIN & SIGN UP MODAL -->
+  <!-- ============================================================ -->
+  <div class="modal fade" id="userAuthModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content card-custom">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold text-danger">
+            <i class="fa-solid fa-user-circle me-2"></i>User Account Access
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="text-muted small mb-3" id="user-auth-subtitle">
+            Please login or create an account to submit emergency blood requests or track your requisition status.
+          </p>
+
+          <ul class="nav nav-pills nav-fill mb-3 gap-2" id="userAuthTabs" role="tablist">
+            <li class="nav-item">
+              <button class="nav-link active" id="tab-user-login-btn" data-bs-toggle="pill" data-bs-target="#pane-user-login" type="button">
+                <i class="fa-solid fa-right-to-bracket me-1"></i> Login
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link" id="tab-user-signup-btn" data-bs-toggle="pill" data-bs-target="#pane-user-signup" type="button">
+                <i class="fa-solid fa-user-plus me-1"></i> Sign Up
+              </button>
+            </li>
+          </ul>
+
+          <div id="user-auth-feedback" class="d-none alert py-2 small mb-3"></div>
+
+          <div class="tab-content">
+            <!-- User Login Tab -->
+            <div class="tab-pane fade show active" id="pane-user-login">
+              <form id="user-login-form">
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">Email or 10-Digit Phone Number *</label>
+                  <input type="text" id="user_login_identifier" class="form-control" placeholder="e.g. user@example.com or 9876543210" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">Password *</label>
+                  <input type="password" id="user_login_password" class="form-control" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" class="btn btn-crimson w-100 py-2">
+                  <i class="fa-solid fa-right-to-bracket me-1"></i> Login &amp; Continue
+                </button>
+              </form>
+            </div>
+
+            <!-- User Sign Up Tab -->
+            <div class="tab-pane fade" id="pane-user-signup">
+              <form id="user-signup-form">
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Full Name *</label>
+                  <input type="text" id="user_signup_name" class="form-control" placeholder="e.g. Rahul Sharma" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Email Address *</label>
+                  <input type="email" id="user_signup_email" class="form-control" placeholder="e.g. rahul@example.com" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Phone Number (10 digits) *</label>
+                  <div class="input-group">
+                    <span class="input-group-text">+91</span>
+                    <input type="tel" id="user_signup_phone" class="form-control" maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" placeholder="9876543210" required>
+                  </div>
+                  <small id="user-signup-phone-feedback" class="form-text text-muted">Enter a valid 10-digit mobile number.</small>
+                </div>
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold">Password (min 4) *</label>
+                    <input type="password" id="user_signup_password" class="form-control" minlength="4" placeholder="Password" required>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold">Confirm *</label>
+                    <input type="password" id="user_signup_confirm" class="form-control" minlength="4" placeholder="Confirm" required>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-crimson w-100 py-2">
+                  <i class="fa-solid fa-user-plus me-1"></i> Create Account &amp; Continue
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
       </div>
     </div>
