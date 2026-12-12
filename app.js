@@ -337,11 +337,24 @@ class RedPulseStore {
         }));
       }
 
-      // 3. Fetch Requests
-      const { data: reqsData, error: reqErr } = await this.supabase
-        .from('blood_requests')
+      // 3. Fetch Requests (supports 3NF hospitals join & legacy flat table)
+      let reqsData = null;
+      let reqErr = null;
+      const res3nf = await this.supabase
+        .from('v_blood_requests_3nf')
         .select('*')
         .order('request_id', { ascending: false });
+
+      if (!res3nf.error && res3nf.data) {
+        reqsData = res3nf.data;
+      } else {
+        const resFlat = await this.supabase
+          .from('blood_requests')
+          .select('*')
+          .order('request_id', { ascending: false });
+        reqsData = resFlat.data;
+        reqErr = resFlat.error;
+      }
 
       if (!reqErr && reqsData) {
         this.data.requests = reqsData.map(r => {
@@ -351,7 +364,7 @@ class RedPulseStore {
             patient_name: r.patient_name,
             blood_group_needed: r.blood_group_needed,
             units_requested: r.units_requested,
-            hospital_name: r.hospital_name,
+            hospital_name: r.hospital_name || 'Hospital',
             contact_person: r.contact_person,
             contact_no: r.contact_no,
             request_date: r.request_date ? r.request_date.replace('T', ' ').substring(0, 16) : '',
@@ -498,6 +511,15 @@ class RedPulseStore {
           .from('donors')
           .update({ last_donation_date: todayStr })
           .eq('donor_id', donorId);
+
+        await this.supabase
+          .from('donations')
+          .insert([{
+            donor_id: parseInt(donorId, 10),
+            blood_group: donor.blood_group,
+            units_donated: 1,
+            donation_date: todayStr
+          }]);
       } catch (err) {
         console.error('Supabase record donation error:', err);
       }
@@ -537,19 +559,54 @@ class RedPulseStore {
     if (this.supabase && this.isSupabaseConnected) {
       try {
         const packedNotes = packAdminNotes(newRequest.notes, newRequest.medical_report_name, newRequest.medical_report_data);
-        const { data, error } = await this.supabase.from('blood_requests').insert([{
-          patient_name: newRequest.patient_name,
-          blood_group_needed: newRequest.blood_group_needed,
-          units_requested: newRequest.units_requested,
-          hospital_name: newRequest.hospital_name,
-          contact_person: newRequest.contact_person,
-          contact_no: newRequest.contact_no,
-          status: 'Pending',
-          admin_notes: packedNotes
-        }]).select();
+        let inserted = null;
 
-        if (data && data[0]) {
-          newRequest.request_id = data[0].request_id;
+        // Try 3NF hospitals lookup + blood_requests.hospital_id insert first
+        const { data: hospMatch } = await this.supabase
+          .from('hospitals')
+          .select('hospital_id')
+          .eq('hospital_name', newRequest.hospital_name)
+          .limit(1);
+
+        let hospitalId = hospMatch && hospMatch[0] ? hospMatch[0].hospital_id : null;
+        if (!hospitalId) {
+          const { data: newHosp } = await this.supabase
+            .from('hospitals')
+            .insert([{ hospital_name: newRequest.hospital_name }])
+            .select();
+          if (newHosp && newHosp[0]) hospitalId = newHosp[0].hospital_id;
+        }
+
+        if (hospitalId) {
+          const { data } = await this.supabase.from('blood_requests').insert([{
+            patient_name: newRequest.patient_name,
+            blood_group_needed: newRequest.blood_group_needed,
+            units_requested: newRequest.units_requested,
+            hospital_id: hospitalId,
+            contact_person: newRequest.contact_person,
+            contact_no: newRequest.contact_no,
+            status: 'Pending',
+            priority: newRequest.priority,
+            admin_notes: packedNotes
+          }]).select();
+          inserted = data;
+        } else {
+          // Fallback for legacy flat blood_requests table
+          const { data } = await this.supabase.from('blood_requests').insert([{
+            patient_name: newRequest.patient_name,
+            blood_group_needed: newRequest.blood_group_needed,
+            units_requested: newRequest.units_requested,
+            hospital_name: newRequest.hospital_name,
+            contact_person: newRequest.contact_person,
+            contact_no: newRequest.contact_no,
+            status: 'Pending',
+            admin_notes: packedNotes
+          }]).select();
+          inserted = data;
+        }
+
+        if (inserted && inserted[0]) {
+          newRequest.request_id = inserted[0].request_id;
           this.saveState();
         }
       } catch (err) {
