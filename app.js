@@ -883,6 +883,7 @@ const store = new RedPulseStore();
 
 document.addEventListener('DOMContentLoaded', async () => {
   initNavigation();
+  updateRoleUI();
   refreshAllViews();
   setupForms();
   setupCompatibilityTool();
@@ -909,6 +910,16 @@ function refreshAllViews() {
   renderRequisitionAdjudication(document.getElementById('admin-req-filter')?.value || 'ALL');
   renderAdminStockConsole();
   updateAdminPendingBadge();
+}
+
+function updateRoleUI() {
+  const isAdmin = store.isAdminAuthenticated();
+  document.querySelectorAll('.admin-only-ui').forEach(el => {
+    el.classList.toggle('d-none', !isAdmin);
+  });
+  document.querySelectorAll('.guest-only-ui').forEach(el => {
+    el.classList.toggle('d-none', isAdmin);
+  });
 }
 
 function updateAdminPendingBadge() {
@@ -1649,6 +1660,7 @@ function setupForms() {
     const isValid = await store.verifyAdminLogin(u, p);
     if (isValid) {
       store.setAdminSession(true);
+      updateRoleUI();
       if (adminPassInput) adminPassInput.value = '';
       const modalEl = document.getElementById('adminLoginModal');
       const modal = bootstrap.Modal.getInstance(modalEl);
@@ -1735,12 +1747,19 @@ function setupForms() {
     });
   }
 
+  const handleAdminLogout = () => {
+    store.setAdminSession(false);
+    updateRoleUI();
+    showToast('Logged out of Admin Mode. Switched to Public User view.', 'info');
+    switchView('view-home');
+  };
+
   if (adminLogoutBtn) {
-    adminLogoutBtn.addEventListener('click', () => {
-      store.setAdminSession(false);
-      showToast('Logged out of Admin Console.', 'info');
-      switchView('view-home');
-    });
+    adminLogoutBtn.addEventListener('click', handleAdminLogout);
+  }
+  const topAdminLogoutBtn = document.getElementById('btn-top-admin-logout');
+  if (topAdminLogoutBtn) {
+    topAdminLogoutBtn.addEventListener('click', handleAdminLogout);
   }
 }
 
